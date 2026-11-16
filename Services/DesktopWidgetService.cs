@@ -29,7 +29,10 @@ public sealed class DesktopWidgetService
     private readonly PresetService _presets;
     private readonly SettingsService _settings;
 
+    /// <summary>Every widget of every page, in one list — what everything here works on. Each names its page
+    /// (<see cref="DesktopWidgetDefinition.Page"/>); <see cref="_pages"/> holds the pages themselves, for the save.</summary>
     private List<DesktopWidgetDefinition>? _widgets;
+    private List<WidgetPage> _pages = [];
     private readonly Dictionary<UIElement, DesktopWidgetDefinition> _byElement = [];
 
     /// <summary>The properties panel, alive only while edit mode is on and on screen only while a widget is
@@ -66,7 +69,7 @@ public sealed class DesktopWidgetService
     /// The layout as it was when edit mode began, and the fact that a session is open at all — non-null IS
     /// "we are editing", so there is no second flag that could disagree with this one.
     ///
-    /// Held in memory rather than re-read from widgets.json on Discard: the file is only as good as the
+    /// Held in memory rather than re-read from the page files on Discard: a file is only as good as the
     /// last write, and a read that fails would lose everything the session was meant to be able to undo.
     /// </summary>
     private List<DesktopWidgetDefinition>? _snapshot;
@@ -103,7 +106,7 @@ public sealed class DesktopWidgetService
         _surfaces.WidgetSelected += OnWidgetSelected;
     }
 
-    /// <summary>Starter layout for a machine with no widgets.json yet — sensor lookups rather than fixed
+    /// <summary>Starter layout for a machine with no widgets yet — sensor lookups rather than fixed
     /// identifiers, since those differ per machine; whatever isn't present is simply skipped.</summary>
     private static readonly (DesktopWidgetKind Kind, string Title, Func<HardwareNode, SensorNode?> Sensor,
         double X, double Y, double Width, double Height)[] _starter =
@@ -246,14 +249,55 @@ public sealed class DesktopWidgetService
         return primary.Canvas is not null ? primary : surfaces[0];
     }
 
+    /// <summary>
+    /// Reads the pages, once: their widgets in one list, page by page, and the pages kept for the save. Says so when a
+    /// page file could not be read — its widgets are missing from the desktop, and a log line is not where anyone looks.
+    /// </summary>
+    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(_widgets))]
+    private List<DesktopWidgetDefinition> Loaded()
+    {
+        if (_widgets is not null) return _widgets;
+
+        _pages = _layout.LoadPages();
+        ReportUnreadablePages(_layout.Unreadable);
+        return _widgets = [.. _pages.OrderBy(p => p.Order).SelectMany(p => p.Widgets)];
+    }
+
+    private void ReportUnreadablePages(IReadOnlyList<string> files)
+    {
+        const string key = "pages.unreadable";
+
+        if (files.Count == 0)
+        {
+            _notices.Clear(key);
+            return;
+        }
+
+        _notices.Set(
+            key,
+            files.Count == 1 ? "A page could not be read" : $"{files.Count} pages could not be read",
+            $"{string.Join(", ", files)} — in {AquilaPaths.Pages}. Their widgets are not on the desktop; the files are "
+            + "left as they are, and load at the next start once they can be read.",
+            Models.StatusKind.Caution);
+    }
+
+    /// <summary>Writes the pages, each widget given first to a page of its own screen — a widget added, or sent to
+    /// another screen, has none there yet (<see cref="DesktopLayoutService.Paginate"/>).</summary>
+    private void SaveLayout()
+    {
+        if (_widgets is null) return;
+        DesktopLayoutService.Paginate(_pages, _widgets, DesktopLayoutService.Taken);
+        _layout.SavePages(_pages);
+    }
+
     private List<DesktopWidgetDefinition> LoadOrSeed(HardwareNode hardware)
     {
-        var saved = _layout.Load();
+        var saved = Loaded();
         if (saved.Count > 0) return saved;
 
+        // A Default page on the primary screen, made by the save below (Paginate).
         var screen = WidgetSurface.Screen(PrimarySurface(_surfaces.Surfaces).Key);
 
-        var seeded = new List<DesktopWidgetDefinition>();
         foreach (var (kind, title, lookup, x, y, width, height) in _starter)
         {
             var identifier = lookup(hardware)?.Identifier;
@@ -270,11 +314,11 @@ public sealed class DesktopWidgetService
 
             // Made now, as Add widget makes one: the chart with its number in the title, its dot and its states.
             WidgetCatalog.For(kind).MadeNow?.Invoke(widget);
-            seeded.Add(widget);
+            saved.Add(widget);
         }
 
-        _layout.Save(seeded);
-        return seeded;
+        SaveLayout();
+        return saved;
     }
 
     public void Remove(DesktopWidgetDefinition definition)
@@ -402,7 +446,7 @@ public sealed class DesktopWidgetService
     /// </summary>
     public IReadOnlyList<EditMode.WidgetPlace> Places()
     {
-        _widgets ??= _layout.Load();
+        Loaded();
         var state = _aquila.State;
         var surfaces = _surfaces.Surfaces;
 
@@ -553,7 +597,7 @@ public sealed class DesktopWidgetService
             return;
         }
 
-        _widgets ??= _layout.Load();
+        Loaded();
 
         _panel = new Views.Windows.WidgetEditorPanel(_aquila.State, _presets);
         _panel.ViewModel.Changed += OnPanelEdited;
@@ -667,7 +711,7 @@ public sealed class DesktopWidgetService
     /// </summary>
     public void BeginEditSession()
     {
-        _widgets ??= _layout.Load();
+        Loaded();
         if (_snapshot is null)
         {
             _snapshot = [.. _widgets.Select(d => d.Clone())];
@@ -908,7 +952,7 @@ public sealed class DesktopWidgetService
     /// </summary>
     public void WearEverywhere(string presetId)
     {
-        _widgets ??= _layout.Load();
+        Loaded();
 
         foreach (var widget in _widgets) widget.Preset = presetId;
 
@@ -1041,7 +1085,7 @@ public sealed class DesktopWidgetService
     /// <summary>
     /// Forgets widgets left without a reading. A widget is made with its reading now (Add widget starts from
     /// one), but taking the last one out leaves a widget that draws nothing, and it would otherwise sit in
-    /// widgets.json for good — invisible, since a widget with nothing to draw draws nothing.
+    /// its page for good — invisible, since a widget with nothing to draw draws nothing.
     ///
     /// Swept when the session is SAVED rather than refused when the reading goes, because "no reading yet" is a
     /// normal state to be in for a few seconds, between taking one out and choosing another; it is only when the
@@ -1065,7 +1109,7 @@ public sealed class DesktopWidgetService
     {
         if (_widgets is null) return;
 
-        if (_snapshot is null) _layout.Save(_widgets);
+        if (_snapshot is null) SaveLayout();
         else
         {
             RefreshBarSoon();
@@ -1226,7 +1270,7 @@ public sealed class DesktopWidgetService
     /// </summary>
     public IReadOnlyList<WidgetSummary> Describe()
     {
-        _widgets ??= _layout.Load();
+        Loaded();
 
         var state = _aquila.State;
         return [.. _widgets.Select(w => Describe(w, state))];
@@ -1299,7 +1343,7 @@ public sealed class DesktopWidgetService
             Populate();
         }
 
-        _widgets ??= _layout.Load();
+        Loaded();
 
         // The kind by the same rule Add widget uses; the metric by the catalogue's own key for the sensor, which is
         // what judges it against the limits.

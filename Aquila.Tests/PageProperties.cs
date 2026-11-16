@@ -1,0 +1,194 @@
+using System.Text.Json.Nodes;
+using Aquila.Models;
+using Aquila.Services;
+using FsCheck.Xunit;
+using Xunit;
+
+namespace Aquila.Tests;
+
+/// <summary>
+/// Pages (docs/paginas-passo-1): one file each, read and written without losing anything — the widgets, what this build
+/// cannot read, the page's own fields it does not know — and the layout from before pages split into them with every
+/// widget kept, in its order.
+/// </summary>
+public sealed class PageProperties
+{
+    private const string ScreenA = "screen:DEL-A1B2-DP1";
+    private const string ScreenB = "screen:SAM-0C3D-HDMI1";
+
+    private static WidgetPage SavedAndRead(WidgetPage page) =>
+        DesktopLayoutService.ParsePage(DesktopLayoutService.WritePage(page));
+
+    /// <summary>A page comes back from a save as it went: its fields, its widgets in order, the widgets this build
+    /// cannot read and the fields it does not know, untouched.</summary>
+    [Fact]
+    public void A_page_survives_a_save()
+    {
+        var page = DesktopLayoutService.ParsePage($$"""
+            {
+              "Name": "Game", "Surface": "{{ScreenA}}", "Order": 2, "Pinned": true,
+              "Widgets": [ { "Kind": "Clock", "X": 10 }, { "Kind": "Hologram", "Shimmer": 3 }, { "Kind": "Text", "Title": "Hi" } ],
+              "Rotation": { "Seconds": 30, "Mode": "fade" }
+            }
+            """);
+        var again = SavedAndRead(page);
+
+        Assert.Equal(("Game", ScreenA, 2, true), (again.Name, again.Surface, again.Order, again.Pinned));
+        Assert.Equal([DesktopWidgetKind.Clock, DesktopWidgetKind.Text], again.Widgets.Select(w => w.Kind));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{ "Kind": "Hologram", "Shimmer": 3 }"""),
+                                        JsonNode.Parse(Assert.Single(again.Unread))));
+        var (name, raw) = Assert.Single(again.Extra);
+        Assert.Equal("Rotation", name);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{ "Seconds": 30, "Mode": "fade" }"""), JsonNode.Parse(raw)));
+    }
+
+    /// <summary>Any page's fields survive a save, whatever they are.</summary>
+    [Property(MaxTest = 200)]
+    public bool Any_page_s_fields_survive_a_save(string name, int order, bool pinned)
+    {
+        var page = new WidgetPage { Name = name ?? string.Empty, Surface = ScreenB, Order = order, Pinned = pinned };
+        var again = SavedAndRead(page);
+
+        return (again.Name, again.Surface, again.Order, again.Pinned) == (page.Name, page.Surface, page.Order, page.Pinned);
+    }
+
+    /// <summary>The screen is the page's: its widgets are written without one, and read back with the page's — so a
+    /// widget can never disagree with the page that holds it.</summary>
+    [Fact]
+    public void A_widget_takes_its_page_s_screen()
+    {
+        var page = new WidgetPage { Surface = ScreenA, Widgets = [new DesktopWidgetDefinition { Kind = DesktopWidgetKind.Clock, Surface = ScreenB }] };
+
+        var text = DesktopLayoutService.WritePage(page);
+        var widget = Assert.Single(SavedAndRead(page).Widgets);
+
+        Assert.DoesNotContain(ScreenB, text);
+        Assert.Equal(ScreenA, widget.Surface);
+    }
+
+    /// <summary>A page the user never named anything is the Default page, on no screen, first.</summary>
+    [Fact]
+    public void Absent_fields_are_their_defaults()
+    {
+        var page = DesktopLayoutService.ParsePage("""{ "Widgets": [] }""");
+
+        Assert.Equal((WidgetPage.DefaultName, "", 0, false), (page.Name, page.Surface, page.Order, page.Pinned));
+    }
+
+    /// <summary>A file that is not a page is refused — the caller leaves it as it is and loads the others.</summary>
+    [Theory]
+    [InlineData("""[ { "Kind": "Clock" } ]""")]
+    [InlineData("""{ "Widgets": { "Kind": "Clock" } }""")]
+    [InlineData("""{ "Order": "first" }""")]
+    [InlineData("""{ "Name": "Game", """)]
+    public void Text_that_is_not_a_page_is_refused(string text)
+    {
+        Assert.ThrowsAny<Exception>(() => DesktopLayoutService.ParsePage(text));
+    }
+
+    /// <summary>
+    /// The layout from before pages becomes a Default page per screen: every widget kept, each on its own screen's page
+    /// and in the order it had; one with no screen on a page of its own, which takes the screen it lands on.
+    /// </summary>
+    [Fact]
+    public void The_old_layout_becomes_a_page_per_screen()
+    {
+        var (widgets, unread) = DesktopLayoutService.Parse($$"""
+            [ { "Kind": "Clock", "Surface": "{{ScreenA}}", "X": 1 },
+              { "Kind": "Text",  "Surface": "{{ScreenB}}", "X": 2 },
+              { "Kind": "Chart", "Surface": "{{ScreenA}}", "X": 3 },
+              { "Kind": "Hologram" },
+              { "Kind": "Backdrop", "X": 4 } ]
+            """);
+
+        var pages = DesktopLayoutService.FromLayout(widgets, unread);
+
+        Assert.Equal([ScreenA, ScreenB, ""], pages.Select(p => p.Surface));
+        Assert.All(pages, p => Assert.Equal(WidgetPage.DefaultName, p.Name));
+        Assert.Equal(["default-page.json", "default-page-2.json", "default-page-3.json"], pages.Select(p => p.File));
+        Assert.Equal([1d, 3d], pages[0].Widgets.Select(w => w.X));
+        Assert.Equal([2d], pages[1].Widgets.Select(w => w.X));
+        Assert.Equal([4d], pages[2].Widgets.Select(w => w.X));
+        Assert.Single(pages[0].Unread);
+
+        // The widget with no screen lands on one (the desktop puts it on the primary), and its page goes with it.
+        pages[2].Widgets[0].Surface = ScreenB;
+        DesktopLayoutService.Paginate(pages, pages.SelectMany(p => p.Widgets).ToList(), _ => false);
+        Assert.Equal(ScreenB, pages[2].Surface);
+        Assert.Equal([4d], pages[2].Widgets.Select(w => w.X));
+    }
+
+    /// <summary>Nothing is lost and nothing moves: every widget of the old layout is on exactly one page, and the
+    /// pages, read in order, list them as the layout did, screen by screen.</summary>
+    [Property(MaxTest = 200)]
+    public bool Every_widget_of_the_old_layout_is_on_one_page(byte[] screens)
+    {
+        var surfaces = new[] { ScreenA, ScreenB, "" };
+        var widgets = (screens ?? []).Take(12)
+            .Select((s, i) => new DesktopWidgetDefinition { Kind = DesktopWidgetKind.Clock, X = i, Surface = surfaces[s % 3] })
+            .ToList();
+
+        var pages = DesktopLayoutService.FromLayout(widgets, []);
+
+        return pages.Sum(p => p.Widgets.Count) == widgets.Count
+            && pages.All(p => p.Widgets.All(w => w.Surface == p.Surface && w.Page == p.File))
+            && pages.All(p => p.Widgets.Select(w => w.X).SequenceEqual(widgets.Where(w => w.Surface == p.Surface).Select(w => w.X)))
+            && pages.Select(p => p.Surface).Distinct().Count() == pages.Count;
+    }
+
+    /// <summary>A widget stays on its page while it stays on its screen; sent to another screen it goes to that screen's
+    /// first page; added with no page it goes to its screen's first page; a screen with none gets a Default page.</summary>
+    [Fact]
+    public void Each_widget_goes_to_a_page_of_its_screen()
+    {
+        var game = new WidgetPage { File = "game.json", Name = "Game", Surface = ScreenA, Order = 1 };
+        var main = new WidgetPage { File = "default-page.json", Surface = ScreenA, Order = 0 };
+        var pages = new List<WidgetPage> { game, main };
+
+        var stays = new DesktopWidgetDefinition { Surface = ScreenA, Page = "game.json" };
+        var added = new DesktopWidgetDefinition { Surface = ScreenA };
+        var sent = new DesktopWidgetDefinition { Surface = ScreenB, Page = "game.json" };
+
+        DesktopLayoutService.Paginate(pages, [stays, added, sent], name => name == "default-page-2.json");
+
+        Assert.Equal("game.json", stays.Page);
+        Assert.Equal("default-page.json", added.Page);
+        Assert.Equal("default-page-3.json", sent.Page);   // -2 is taken by a file this build could not read
+        Assert.Equal(ScreenB, pages[2].Surface);
+        Assert.Equal([stays], game.Widgets);
+        Assert.Equal([added], main.Widgets);
+    }
+
+    /// <summary>A page's file name: lower case, letters and digits joined by hyphens, never a name Windows keeps for
+    /// a device, never empty, and never one already taken.</summary>
+    [Theory]
+    [InlineData("Default page", "default-page.json")]
+    [InlineData("  CPU / GPU — temps!  ", "cpu-gpu-temps.json")]
+    [InlineData("Página 2", "página-2.json")]
+    [InlineData("???", "page.json")]
+    [InlineData("Con", "con-page.json")]
+    public void A_page_s_file_name(string name, string expected)
+    {
+        Assert.Equal(expected, DesktopLayoutService.FileNameFor(name, _ => false));
+    }
+
+    [Fact]
+    public void Two_pages_of_one_name_get_two_files()
+    {
+        var taken = new HashSet<string> { "game.json", "game-2.json" };
+
+        Assert.Equal("game-3.json", DesktopLayoutService.FileNameFor("Game", taken.Contains));
+    }
+
+    /// <summary>Whatever a page is called, its file name holds nothing a file name may not.</summary>
+    [Property(MaxTest = 300)]
+    public bool A_file_name_is_always_a_file_name(string name)
+    {
+        var file = DesktopLayoutService.FileNameFor(name ?? string.Empty, _ => false);
+
+        return file.EndsWith(".json")
+            && file.Length > ".json".Length
+            && file.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) < 0
+            && !file.StartsWith('-');
+    }
+}
