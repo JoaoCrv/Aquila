@@ -1382,6 +1382,16 @@
                             </ComboBox>
                         </ui:CardControl>
 
+                        <!-- Which of its screen's pages it is on — only while there is another to choose. Moved to one not
+                             on show, it leaves the desktop. -->
+                        <ui:CardControl Style="{StaticResource Row}" Header="Page" Icon="{ui:SymbolIcon DocumentMultiple24}"
+                                        Visibility="{Binding ViewModel.HasPages, Converter={StaticResource BoolToVisibility}}">
+                            <ComboBox MinWidth="200"
+                                      ItemsSource="{Binding ViewModel.Pages}"
+                                      SelectedItem="{Binding ViewModel.SelectedPage}"
+                                      DisplayMemberPath="Name"/>
+                        </ui:CardControl>
+
                         <!-- Which widget draws on top where two overlap — said in words, with a step each way.
                              A slider from −5 to 10 said a number, and moving it from 0 to 1 could change nothing
                              anyone could see; each press here passes one widget that overlaps this one. -->

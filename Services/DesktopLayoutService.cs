@@ -443,6 +443,13 @@ public sealed class DesktopLayoutService(ILogger<DesktopLayoutService> logger)
         return widget;
     }
 
+    /// <summary>The pages as text — each page's own fields, and the page each widget is on — to tell two moments of an
+    /// edit session apart, as <see cref="Serialize"/> does for the widgets themselves.</summary>
+    public static string Fingerprint(IEnumerable<WidgetPage> pages, IEnumerable<DesktopWidgetDefinition> widgets) =>
+        string.Join("\n", pages.OrderBy(p => p.File, StringComparer.Ordinal)
+            .Select(p => $"{p.File}|{p.Name}|{p.Surface}|{p.Order}|{p.Pinned}"))
+        + "\n" + string.Join("|", widgets.Select(w => w.Page));
+
     /// <summary>
     /// The widgets as text, the way they are serialized. Exposed so "has anything changed?" can be answered by
     /// comparing two moments as text — anything this serializer ignores is, by definition, not a change worth

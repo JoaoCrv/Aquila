@@ -36,7 +36,14 @@ public partial class EditBar : Wpf.Ui.Controls.FluentWindow
         {
             if (e.PropertyName == nameof(EditBarViewModel.ShowsTip) && !ViewModel.ShowsTip) Tip.IsOpen = false;
         };
-        ContentRendered += (_, _) => Tip.IsOpen = ViewModel.ShowsTip;
+        ContentRendered += (_, _) =>
+        {
+            // Its first size counts a title bar it does not have — measured, 87 tall for 48 of content, until anything
+            // changed its width — so it is sized to its content again once it is on screen.
+            SizeToContent = SizeToContent.Manual;
+            SizeToContent = SizeToContent.WidthAndHeight;
+            Tip.IsOpen = ViewModel.ShowsTip;
+        };
 
         AddPicker.Chosen += reading =>
         {
@@ -136,8 +143,104 @@ public partial class EditBar : Wpf.Ui.Controls.FluentWindow
         AddMenu.IsOpen = false;
         WidgetsMenu.IsOpen = false;
         PreviewMenu.IsOpen = false;
+        RenameMenu.IsOpen = false;
+        ScreenMenu.IsOpen = false;
         Tip.IsOpen = false;
         base.OnClosed(e);
+    }
+
+    // --- The pages' tabs ---
+
+    private void PageTab_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: Aquila.Services.DesktopWidgetService.PageTab page })
+            ViewModel.ShowPage(page);
+    }
+
+    private void AddPage_Click(object sender, RoutedEventArgs e) => ViewModel.AddPage();
+
+    /// <summary>The page a tab's menu was opened on, and the tab itself — the rename box stands under it.</summary>
+    private static (FrameworkElement? Tab, Aquila.Services.DesktopWidgetService.PageTab? Page) TabOf(object sender) =>
+        sender is System.Windows.Controls.MenuItem { DataContext: Aquila.Services.DesktopWidgetService.PageTab page } item
+            ? ((item.Parent as System.Windows.Controls.ContextMenu)?.PlacementTarget as FrameworkElement, page)
+            : (null, null);
+
+    private void RenamePage_Click(object sender, RoutedEventArgs e)
+    {
+        if (TabOf(sender) is ({ } tab, { } page)) OpenRename(tab, page);
+    }
+
+    private void DuplicatePage_Click(object sender, RoutedEventArgs e)
+    {
+        if (TabOf(sender).Page is { } page) ViewModel.DuplicatePage(page);
+    }
+
+    private void MovePageLeft_Click(object sender, RoutedEventArgs e)
+    {
+        if (TabOf(sender).Page is { } page) ViewModel.MovePage(page, -1);
+    }
+
+    private void MovePageRight_Click(object sender, RoutedEventArgs e)
+    {
+        if (TabOf(sender).Page is { } page) ViewModel.MovePage(page, +1);
+    }
+
+    private void DeletePage_Click(object sender, RoutedEventArgs e)
+    {
+        if (TabOf(sender).Page is { } page) _ = ViewModel.DeletePage(page);
+    }
+
+    /// <summary>The page being renamed, while its box is open.</summary>
+    private Aquila.Services.DesktopWidgetService.PageTab? _renaming;
+
+    private void OpenRename(FrameworkElement tab, Aquila.Services.DesktopWidgetService.PageTab page)
+    {
+        _renaming = page;
+        RenameMenu.PlacementTarget = tab;
+        RenameBox.Text = page.Name;
+        Activate();
+        RenameMenu.IsOpen = true;
+        Dispatcher.BeginInvoke(() =>
+        {
+            RenameBox.Focus();
+            RenameBox.SelectAll();
+        }, DispatcherPriority.Input);
+    }
+
+    private void RenameBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && _renaming is { } page) ViewModel.RenamePage(page, RenameBox.Text);
+        else if (e.Key != Key.Escape) return;
+
+        RenameMenu.IsOpen = false;
+        e.Handled = true;
+    }
+
+    // --- Which screen's pages ---
+
+    private void Screen_Click(object sender, RoutedEventArgs e)
+    {
+        if (JustClosed(ScreenMenu)) return;
+
+        ScreenList.ItemsSource = ViewModel.Screens();
+        ScreenMenu.IsOpen = true;
+    }
+
+    private void ScreenChoice_Click(object sender, RoutedEventArgs e)
+    {
+        ScreenMenu.IsOpen = false;
+        if (sender is FrameworkElement { DataContext: ScreenChoice screen }) ViewModel.EditScreen(screen);
+    }
+
+    private void ScreenChoice_MouseEnter(object sender, MouseEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ScreenChoice screen }) ViewModel.IdentifyScreen(screen);
+    }
+
+    private void ScreenMenu_Closed(object? sender, EventArgs e)
+    {
+        ViewModel.IdentifyScreen(null);
+        Menu_Closed(sender, e);
     }
 
     private void Add_Click(object sender, RoutedEventArgs e)

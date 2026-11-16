@@ -54,6 +54,8 @@ public sealed class DesktopWidgetService
     /// </summary>
     private sealed record EditState(
         IReadOnlyList<(DesktopWidgetDefinition Widget, DesktopWidgetDefinition Copy)> Widgets,
+        IReadOnlyList<WidgetPage> Pages,
+        string PagesPrint,
         PresetService.Session Presets,
         string Fingerprint);
 
@@ -274,18 +276,191 @@ public sealed class DesktopWidgetService
         var page = _pages.Find(p => _shown.TryGetValue(p.File, out var on) && on.Key == surface.Key);
         if (page is null)
         {
-            page = new WidgetPage
-            {
-                Surface = WidgetSurface.Screen(surface.Key),
-                File = DesktopLayoutService.FileNameFor(WidgetPage.DefaultName,
-                    name => DesktopLayoutService.Taken(name) || _pages.Exists(p => p.File == name)),
-            };
+            page = NewPage(WidgetPage.DefaultName, WidgetSurface.Screen(surface.Key), 0);
             _pages.Add(page);
             _shown[page.File] = surface;
         }
 
         definition.Page = page.File;
         definition.Surface = page.Surface;
+    }
+
+    /// <summary>A page not yet in the list, with a file name nothing else has — on disk, or among the pages, deleted
+    /// ones of this session included until it is saved.</summary>
+    private WidgetPage NewPage(string name, string surface, int order) => new()
+    {
+        Name = name,
+        Surface = surface,
+        Order = order,
+        File = DesktopLayoutService.FileNameFor(name, file => DesktopLayoutService.Taken(file) || _pages.Exists(p => p.File == file)),
+    };
+
+    // --- Pages in an edit session: the bar's tabs and the panel's Page card (docs/paginas-passo-1, phase 3) ---
+
+    /// <summary>A page as the edit bar's tabs and the panel's Page card show it.</summary>
+    public sealed record PageTab(string File, string Name, bool Showing);
+
+    /// <summary>The screen whose pages the bar's tabs show: the selected widget's, else the one last chosen, else the
+    /// primary.</summary>
+    private string? _editedScreen;
+
+    private DesktopSurfaceService.Surface EditedSurface()
+    {
+        var surfaces = _surfaces.Surfaces;
+        if (surfaces.Count == 0) return default;
+        var chosen = surfaces.FirstOrDefault(s => s.Key == _editedScreen);
+        return chosen.Canvas is not null ? chosen : PrimarySurface(surfaces);
+    }
+
+    /// <summary>The name of the screen being edited, for the bar to say which screen its tabs are — only asked while
+    /// there is more than one.</summary>
+    public string EditedScreenName => EditedSurface().Label ?? string.Empty;
+
+    /// <summary>The bar's screen menu: shows that screen's pages in the tabs.</summary>
+    public void EditScreen(string key)
+    {
+        _editedScreen = key;
+        RefreshBarSoon();
+    }
+
+    private List<WidgetPage> PagesOn(string? screenKey) =>
+        [.. _pages.Where(p => WidgetSurface.ScreenKeyOf(p.Surface) == screenKey).OrderBy(p => p.Order)];
+
+    private string? ShownOn(string screenKey) => _shown.FirstOrDefault(pair => pair.Value.Key == screenKey).Key;
+
+    /// <summary>The pages of the screen being edited, in order, and the one it shows.</summary>
+    public IReadOnlyList<PageTab> PageTabs()
+    {
+        var screen = EditedSurface();
+        if (screen.Canvas is null) return [];
+        var shown = ShownOn(screen.Key);
+        return [.. PagesOn(screen.Key).Select(p => new PageTab(p.File, p.Name, p.File == shown))];
+    }
+
+    /// <summary>The pages a widget can be moved to — its screen's — for the panel's Page card.</summary>
+    private IReadOnlyList<PageTab> PagesFor(DesktopWidgetDefinition definition)
+    {
+        var key = WidgetSurface.ScreenKeyOf(definition.Surface);
+        var shown = key is null ? null : ShownOn(key);
+        return [.. PagesOn(key).Select(p => new PageTab(p.File, p.Name, p.File == shown))];
+    }
+
+    /// <summary>
+    /// Shows a page on the screen being edited, with no transition: a tab clicked. Which page a screen shows belongs to
+    /// this machine, not to the session — kept in settings at once, not undone, and not thrown away by Discard.
+    /// </summary>
+    public void ShowPage(string file)
+    {
+        var screen = EditedSurface();
+        if (screen.Canvas is null || ShownOn(screen.Key) == file) return;   // a double-click's first clicks
+
+        _settings.Current.ShowingPages[screen.Key] = file;
+        _settings.Save();
+        Populate();
+
+        if (_selected is not null && !_shown.ContainsKey(_selected.Page)) Select(null);
+        RefreshBarSoon();
+    }
+
+    /// <summary>The bar's "+": a page after the last, "Page N", shown at once — empty, ready for widgets.</summary>
+    public void AddPage()
+    {
+        var screen = EditedSurface();
+        if (screen.Canvas is null) return;
+
+        var own = PagesOn(screen.Key);
+        var name = Enumerable.Range(own.Count + 1, 1000).Select(n => $"Page {n}").First(n => !own.Exists(p => p.Name == n));
+        var page = NewPage(name, WidgetSurface.Screen(screen.Key), own.Count == 0 ? 0 : own[^1].Order + 1);
+
+        _pages.Add(page);
+        Step();
+        ShowPage(page.File);
+    }
+
+    public void RenamePage(string file, string name)
+    {
+        var page = _pages.Find(p => p.File == file);
+        name = name.Trim();        if (page is null || name.Length == 0 || name == page.Name) return;
+
+        // The file keeps its name: it is the page's identity, and what settings remember it by.
+        page.Name = name;
+        Step();
+    }
+
+    /// <summary>A copy of a page and its widgets, right after it, shown at once.</summary>
+    public void DuplicatePage(string file)
+    {
+        var page = _pages.Find(p => p.File == file);
+        if (page is null || _widgets is null) return;
+
+        foreach (var later in _pages.Where(p => p.Surface == page.Surface && p.Order > page.Order)) later.Order++;
+        var copy = NewPage($"{page.Name} copy", page.Surface, page.Order + 1);
+        _pages.Add(copy);
+
+        foreach (var widget in _widgets.Where(w => w.Page == file).ToList())
+        {
+            var twin = widget.Clone();
+            twin.Page = copy.File;
+            _widgets.Add(twin);
+        }
+
+        Step();
+        ShowPage(copy.File);
+    }
+
+    /// <summary>A page one place earlier (−1) or later (+1) among its screen's.</summary>
+    public void MovePage(string file, int step)
+    {
+        var page = _pages.Find(p => p.File == file);
+        if (page is null) return;
+
+        var own = PagesOn(WidgetSurface.ScreenKeyOf(page.Surface));
+        var at = own.IndexOf(page);
+        if (at + step < 0 || at + step >= own.Count) return;
+
+        (own[at], own[at + step]) = (own[at + step], own[at]);
+        for (var i = 0; i < own.Count; i++) own[i].Order = i;
+        Step();
+    }
+
+    /// <summary>Deletes a page and its widgets — asking first when it has any. Undo brings them back until the save,
+    /// which deletes the file. The last page of a screen can go: the screen is then empty.</summary>
+    public async Task DeletePage(string file)
+    {
+        var page = _pages.Find(p => p.File == file);
+        if (page is null || _widgets is null) return;
+
+        var count = _widgets.Count(w => w.Page == file);
+        if (count > 0 && !await Dialogs.Ask($"Delete {page.Name}?",
+                $"{(count == 1 ? "Its widget goes" : $"Its {count} widgets go")} with it. Undo brings "
+                + $"{(count == 1 ? "it" : "them")} back until you save.",
+                yes: "Delete", no: "Keep"))
+            return;
+
+        _widgets.RemoveAll(w => w.Page == file);
+        _pages.Remove(page);
+        Step();
+        Populate();
+
+        if (_selected is not null && !_widgets.Contains(_selected)) Select(null);
+        RefreshBarSoon();
+    }
+
+    /// <summary>Moves a widget to another page — of its screen, from the panel's Page card, or of another, from the
+    /// desktop menu's "Send to". On a page that is not on show it leaves the desktop, and the selection with it.</summary>
+    public void MoveToPage(DesktopWidgetDefinition definition, string file)
+    {
+        var page = _pages.Find(p => p.File == file);
+        if (page is null || definition.Page == file) return;
+
+        definition.Page = page.File;
+        definition.Surface = page.Surface;
+        SaveUnlessEditing();
+        Step();
+
+        RefreshWidget(definition);
+        if (ElementOf(definition) is { } element) _surfaces.Nudge(element, 0, 0);   // held on its new screen
+        else if (definition == _selected) Select(null);
     }
 
     private void ReportAwayPages(int hidden)
@@ -422,6 +597,21 @@ public sealed class DesktopWidgetService
         backward.Click += (_, _) => ApplyLayer(definition, Restack(definition, forward: false));
         menu.Items.Add(backward);
 
+        // The other pages of its own screen; another screen's are under its "Send to".
+        var mine = PagesOn(surface.Key).Where(p => p.File != definition.Page).ToList();
+        if (mine.Count > 0)
+        {
+            menu.Items.Add(new Separator());
+            var move = new MenuItem { Header = "Move to page" };
+            foreach (var page in mine)
+            {
+                var choice = new MenuItem { Header = page.Name };
+                choice.Click += (_, _) => MoveToPage(definition, page.File);
+                move.Items.Add(choice);
+            }
+            menu.Items.Add(move);
+        }
+
         var others = _surfaces.Surfaces.Where(s => s.Canvas != surface.Canvas).ToList();
         if (others.Count > 0)
         {
@@ -433,7 +623,22 @@ public sealed class DesktopWidgetService
                 // which piece of hardware it is.
                 item.MouseEnter += (_, _) => _surfaces.ShowScreenIdentify(target);
                 item.MouseLeave += (_, _) => _surfaces.HideScreenIdentify();
-                item.Click += (_, _) => _surfaces.SendWidgetToScreen(element, target);
+
+                // With one page or none there is nothing to choose: it joins what that screen shows. With more, the
+                // screen opens onto its pages, the one on show first named as such.
+                var pages = PagesOn(target.Key);
+                if (pages.Count < 2)
+                    item.Click += (_, _) => _surfaces.SendWidgetToScreen(element, target);
+                else
+                {
+                    var shown = ShownOn(target.Key);
+                    foreach (var page in pages)
+                    {
+                        var choice = new MenuItem { Header = page.File == shown ? $"{page.Name} (on show)" : page.Name };
+                        choice.Click += (_, _) => MoveToPage(definition, page.File);
+                        item.Items.Add(choice);
+                    }
+                }
                 menu.Items.Add(item);
             }
         }
@@ -460,6 +665,14 @@ public sealed class DesktopWidgetService
     {
         _selected = definition;
         ShowSelection();
+
+        // The bar's tabs follow the widget: they are its screen's pages.
+        if (definition is not null && ScreenKeyOf(definition) is { } screen && screen != _editedScreen)
+        {
+            _editedScreen = screen;
+            RefreshBarSoon();
+        }
+
         if (_panel is null) return;
 
         // A preview stays as it was: it is the edit bar's, and paints the whole desktop, not the widget let go of.
@@ -585,7 +798,7 @@ public sealed class DesktopWidgetService
     }
 
     /// <summary>Lights up a screen while its name is pointed at in the picker, or none.</summary>
-    private void IdentifyScreen(string? key)
+    public void IdentifyScreen(string? key)
     {
         var surface = _surfaces.Surfaces.FirstOrDefault(s => s.Key == key);
         if (surface.Canvas is null) _surfaces.HideScreenIdentify();
@@ -686,6 +899,8 @@ public sealed class DesktopWidgetService
         _panel.ViewModel.ScreenList = Screens;
         _panel.ViewModel.MoveToScreen = MoveToScreen;
         _panel.ViewModel.IdentifyScreen = IdentifyScreen;
+        _panel.ViewModel.PageList = PagesFor;
+        _panel.ViewModel.MoveToPage = MoveToPage;
         _panel.ViewModel.LayerOf = LayerOf;
         _panel.ViewModel.Restack = Restack;
         _panel.RemoveRequested += RemoveFromPanel;
@@ -781,6 +996,7 @@ public sealed class DesktopWidgetService
         {
             _snapshot = [.. _widgets.Select(d => d.Clone())];
             _pagesAtStart = [.. _pages.Select(p => p.Copy())];
+            _editedScreen = null;
             _history.Clear();
             _committed = Capture();
         }
@@ -794,9 +1010,11 @@ public sealed class DesktopWidgetService
     private EditState Capture()
     {
         var widgets = (_widgets ?? []).Select(w => (w, w.Clone())).ToList();
+        var pages = _pages.Select(p => p.Copy()).ToList();
+        var pagesPrint = DesktopLayoutService.Fingerprint(pages, widgets.Select(pair => pair.Item2));
         var presets = _presets.CaptureSession();
-        return new EditState(widgets, presets,
-            DesktopLayoutService.Serialize(widgets.Select(pair => pair.Item2)) + "\n" + presets.Fingerprint);
+        return new EditState(widgets, pages, pagesPrint, presets,
+            DesktopLayoutService.Serialize(widgets.Select(pair => pair.Item2)) + "\n" + pagesPrint + "\n" + presets.Fingerprint);
     }
 
     /// <summary>A change that goes on — a drag, the wheel, a slider, a field being typed in — is one step once it has
@@ -882,14 +1100,23 @@ public sealed class DesktopWidgetService
             _widgets.Add(widget);
         }
 
-        foreach (var gone in before.Keys.Where(w => !_widgets.Contains(w))) RemoveElementFor(gone);
-        foreach (var widget in _widgets)
+        // Copied again, so a step taken after this one cannot change the history's own copy.
+        _pages = [.. state.Pages.Select(p => p.Copy())];
+
+        // A page made, deleted, renamed or reordered changes which widgets are on show: drawn again, all of them —
+        // these are single clicks, and rare.
+        if (state.PagesPrint != current.PagesPrint) Populate();
+        else
         {
-            if (!before.TryGetValue(widget, out var was)) RefreshWidget(widget);
-            else if (was.Kind != widget.Kind || was.Surface != widget.Surface || was.Page != widget.Page || SeriesDiffer(was, widget))
-                RefreshWidget(widget);
-            else if (presetsChanged || DesktopLayoutService.Serialize([was]) != DesktopLayoutService.Serialize([widget]))
-                RestyleWidget(widget);
+            foreach (var gone in before.Keys.Where(w => !_widgets.Contains(w))) RemoveElementFor(gone);
+            foreach (var widget in _widgets)
+            {
+                if (!before.TryGetValue(widget, out var was)) RefreshWidget(widget);
+                else if (was.Kind != widget.Kind || was.Surface != widget.Surface || SeriesDiffer(was, widget))
+                    RefreshWidget(widget);
+                else if (presetsChanged || DesktopLayoutService.Serialize([was]) != DesktopLayoutService.Serialize([widget]))
+                    RestyleWidget(widget);
+            }
         }
 
         // The panel reads the widget again — its preset is a new object now — and stays in the view it was in.
@@ -1080,7 +1307,8 @@ public sealed class DesktopWidgetService
     /// a change.</summary>
     private bool LayoutChanged =>
         _snapshot is not null && _widgets is not null &&
-        DesktopLayoutService.Serialize(_widgets) != DesktopLayoutService.Serialize(_snapshot);
+        (DesktopLayoutService.Serialize(_widgets) != DesktopLayoutService.Serialize(_snapshot)
+         || DesktopLayoutService.Fingerprint(_pages, _widgets) != DesktopLayoutService.Fingerprint(_pagesAtStart, _snapshot));
 
     /// <summary>
     /// Whether anything at all would be lost by discarding.
@@ -1430,7 +1658,7 @@ public sealed class DesktopWidgetService
     /// <summary>
     /// A widget as a kind starts: its size from the catalogue (nothing goes through the editor's kind picker here, and
     /// a widget left at 0×0 draws nothing), what the kind starts with (<see cref="WidgetKindInfo.MadeNow"/>), behind
-    /// the others if it is a plate, its one reading on the ramp a first reading takes — on the primary screen, in the
+    /// the others if it is a plate, its one reading on the ramp a first reading takes — on the page in view, in the
     /// first place where it covers nothing.
     /// </summary>
     private DesktopWidgetDefinition Made(WidgetKindInfo kind, string? sensorIdentifier, string? metric, string title)
@@ -1443,9 +1671,12 @@ public sealed class DesktopWidgetService
             Height = kind.DefaultHeight,
             ZIndex = kind.SitsBehind ? -1 : 0,
         };
-        // On the page the primary screen shows. With the desktop off there is no screen yet: it is given one, and a
-        // page, when the desktop is next drawn.
-        if (_surfaces.Surfaces.Count > 0) Arrive(definition, PrimarySurface(_surfaces.Surfaces));
+
+        // On the page in view: in an edit session the screen whose tabs the bar shows, otherwise the primary. With the
+        // desktop off there is no screen yet: it is given one, and a page, when the desktop is next drawn.
+        var surface = _snapshot is not null ? EditedSurface()
+            : _surfaces.Surfaces.Count > 0 ? PrimarySurface(_surfaces.Surfaces) : default;
+        if (surface.Canvas is not null) Arrive(definition, surface);
         if (!string.IsNullOrEmpty(sensorIdentifier))
             definition.Series =
             [
@@ -1458,32 +1689,35 @@ public sealed class DesktopWidgetService
             ];
         kind.MadeNow?.Invoke(definition);
 
-        (definition.X, definition.Y) = FreeSpotFor(new Size(definition.Width, definition.Height));
+        (definition.X, definition.Y) = FreeSpotFor(new Size(definition.Width, definition.Height), surface);
         return definition;
     }
 
     /// <summary>
-    /// The first place on the primary screen where a widget of this size covers nothing: no widget there, not the
-    /// edit bar, and not the editor panel where it will stand once the new widget is selected — docked on the left
-    /// unless dragged elsewhere. The primary screen's top-left is the desktop's origin, so its canvas coordinates are
-    /// the windows' DIPs as they stand — the bar's and the panel's rectangles need no shifting.
+    /// The first place on a screen where a widget of this size covers nothing: no widget there and, on the primary
+    /// screen, not the edit bar, nor the editor panel where it will stand once the new widget is selected — docked on
+    /// the left unless dragged elsewhere. A canvas's origin is its screen's top-left, so the working area is taken
+    /// from there; the primary's top-left is the desktop's origin, so the bar's and the panel's rectangles need no
+    /// shifting.
     /// </summary>
-    private (double X, double Y) FreeSpotFor(Size size)
+    private (double X, double Y) FreeSpotFor(Size size, DesktopSurfaceService.Surface target)
     {
-        var surfaces = _surfaces.Surfaces;
-        if (surfaces.Count == 0 || System.Windows.Forms.Screen.PrimaryScreen is not { } screen) return (32, 150);
+        if (target.Canvas is null) return (32, 150);
+        var screen = System.Windows.Forms.Screen.AllScreens.FirstOrDefault(s => s.Bounds == target.Bounds);
+        if (screen is null) return (32, 150);
 
-        var primary = PrimarySurface(surfaces);
-        var toDips = PresentationSource.FromVisual(primary.Canvas)?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
+        var toDips = PresentationSource.FromVisual(target.Canvas)?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
+        var work = screen.WorkingArea;
         var area = new Rect(
-            toDips.Transform(new Point(screen.WorkingArea.Left, screen.WorkingArea.Top)),
-            toDips.Transform(new Point(screen.WorkingArea.Right, screen.WorkingArea.Bottom)));
+            toDips.Transform(new Point(work.Left - target.Bounds.Left, work.Top - target.Bounds.Top)),
+            toDips.Transform(new Point(work.Right - target.Bounds.Left, work.Bottom - target.Bounds.Top)));
 
-        var widgets = Places().Where(p => p.Screen == primary.Label).Select(p => p.Box).ToList();
+        var widgets = Places().Where(p => p.Screen == target.Label).Select(p => p.Box).ToList();
         var taken = new List<Rect>(widgets);
-        if (_bar is { IsVisible: true } bar)
+        var primary = target.Key == PrimarySurface(_surfaces.Surfaces).Key;
+        if (primary && _bar is { IsVisible: true } bar)
             taken.Add(new Rect(bar.Left, bar.Top, bar.ActualWidth, bar.ActualHeight));
-        if (_panel is not null)
+        if (primary && _panel is not null)
         {
             var dragged = _settings.Current;
             taken.Add(double.IsNaN(dragged.EditorPanelLeft) || double.IsNaN(dragged.EditorPanelTop)

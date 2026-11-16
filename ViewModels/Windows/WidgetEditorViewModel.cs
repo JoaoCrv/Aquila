@@ -1202,6 +1202,27 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
     /// <summary>Only a drawn widget has a screen to leave, and only with another screen to go to.</summary>
     public bool CanChooseScreen => SelectedScreen is not null && Screens.Count > 1;
 
+    /// <summary>The pages of the widget's screen, and moving it to one — the host's, like the screens.</summary>
+    public Func<DesktopWidgetDefinition, IReadOnlyList<DesktopWidgetService.PageTab>>? PageList { get; set; }
+    public Action<DesktopWidgetDefinition, string>? MoveToPage { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPages))]
+    private IReadOnlyList<DesktopWidgetService.PageTab> _pages = [];
+
+    [ObservableProperty] private DesktopWidgetService.PageTab? _selectedPage;
+
+    /// <summary>A page chosen moves the widget there; on one not on show, it leaves the desktop and the panel with it.
+    /// </summary>
+    partial void OnSelectedPageChanged(DesktopWidgetService.PageTab? value)
+    {
+        if (_loaded && _target is not null && value is not null && value.File != _target.Page)
+            MoveToPage?.Invoke(_target, value.File);
+    }
+
+    /// <summary>The Page card is there only with another page to go to: with one, there is nothing to choose.</summary>
+    public bool HasPages => Pages.Count > 1;
+
     [ObservableProperty] private double _widgetWidth = 170;
     [ObservableProperty] private double _widgetHeight = 190;
 
@@ -2071,6 +2092,8 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
         Layer = target.ZIndex;
         Screens = ScreenList?.Invoke() ?? [];
         SelectedScreen = Screens.FirstOrDefault(screen => screen.Key == ScreenKeyOf?.Invoke(target));
+        Pages = PageList?.Invoke(target) ?? [];
+        SelectedPage = Pages.FirstOrDefault(page => page.File == target.Page);
 
         // The form is filled from the definition itself, so "default" is defined in exactly one place. As the kind it is
         // shown as: an old chart is the Chart here, which before fell through to the first kind, the dial.

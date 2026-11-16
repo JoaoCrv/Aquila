@@ -156,6 +156,54 @@
     <Grid x:Name="Root" Margin="8">
         <StackPanel Orientation="Horizontal">
 
+            <!-- The pages of the screen being edited (docs/paginas-passo-1): a tab each, the one on show checked, then
+                 "+". With one page there is nothing to switch to, so only "+" shows and the bar is almost as it was.
+                 With more than one screen, which screen's pages these are, and a menu to change it. -->
+            <controls:MenuToggle x:Name="ScreenButton" Padding="10,0" Margin="0,0,6,0"
+                                 Height="{DynamicResource Aquila.Size.Control}"
+                                 Visibility="{Binding ViewModel.HasManyScreens, Converter={StaticResource BoolToVisibility}}"
+                                 ToolTip="The screen these pages are on" AutomationProperties.Name="Screen"
+                                 Click="Screen_Click">
+                <StackPanel Orientation="Horizontal">
+                    <ui:SymbolIcon Symbol="Desktop24" FontSize="16"/>
+                    <TextBlock Text="{Binding ViewModel.ScreenName}" Margin="8,0,0,0" FontSize="12" Opacity="0.8"
+                               VerticalAlignment="Center"/>
+                    <ui:SymbolIcon Symbol="ChevronDown24" FontSize="12" Margin="8,0,0,0"/>
+                </StackPanel>
+            </controls:MenuToggle>
+
+            <ItemsControl ItemsSource="{Binding ViewModel.Pages}" Focusable="False"
+                          Visibility="{Binding ViewModel.HasManyPages, Converter={StaticResource BoolToVisibility}}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <controls:MenuToggle Padding="12,0" Margin="0,0,4,0" Height="{DynamicResource Aquila.Size.Control}"
+                                             IsChecked="{Binding Showing, Mode=OneWay}" Content="{Binding Name}"
+                                             ToolTip="Right-click to rename, duplicate, move or delete"
+                                             Click="PageTab_Click">
+                            <controls:MenuToggle.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Rename…" Click="RenamePage_Click"/>
+                                    <MenuItem Header="Duplicate" Click="DuplicatePage_Click"/>
+                                    <MenuItem Header="Move left" Click="MovePageLeft_Click"/>
+                                    <MenuItem Header="Move right" Click="MovePageRight_Click"/>
+                                    <Separator/>
+                                    <MenuItem Header="Delete" Click="DeletePage_Click"/>
+                                </ContextMenu>
+                            </controls:MenuToggle.ContextMenu>
+                        </controls:MenuToggle>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- A tab with a plus, not a bare plus: beside "Add widget" a bare one read as a second way to add a widget. -->
+            <ui:Button Style="{StaticResource IconButton}" Icon="{ui:SymbolIcon TabAdd24}"
+                       ToolTip="New page" AutomationProperties.Name="New page" Click="AddPage_Click"/>
+
+            <Border Style="{StaticResource BarDivider}"/>
+
             <!-- A widget starts from what is to be seen: the menu offers the readings, each with the kind it would
                  start as, and the kinds that read nothing. -->
             <controls:MenuToggle x:Name="AddButton" Padding="12,0" Height="{DynamicResource Aquila.Size.Control}"
@@ -365,6 +413,36 @@
                     <TextBlock Style="{StaticResource MenuHint}"
                                Text="Paints every widget in this state until you switch back to Live."/>
                 </StackPanel>
+            </Border>
+        </Popup>
+
+        <!-- A page's new name, under its tab: Enter keeps it, Esc or a click elsewhere leaves it. -->
+        <Popup x:Name="RenameMenu" Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True"
+               PopupAnimation="Fade" Closed="Menu_Closed">
+            <Border Style="{StaticResource MenuSurface}" Width="260" Padding="10,8">
+                <StackPanel>
+                    <ui:TextBox x:Name="RenameBox" PlaceholderText="Page name" KeyDown="RenameBox_KeyDown"/>
+                    <TextBlock Style="{StaticResource MenuHint}" Margin="4,8,4,2"
+                               Text="Enter to rename, Esc to leave it as it is."/>
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <!-- The screens, to choose whose pages the tabs show. Pointing at one lights that monitor up. -->
+        <Popup x:Name="ScreenMenu" PlacementTarget="{Binding ElementName=ScreenButton}" Placement="Bottom"
+               VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
+               Closed="ScreenMenu_Closed">
+            <Border Style="{StaticResource MenuSurface}" Width="240">
+                <ItemsControl x:Name="ScreenList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <controls:MenuToggle Style="{StaticResource PreviewRow}" Click="ScreenChoice_Click"
+                                                 MouseEnter="ScreenChoice_MouseEnter">
+                                <TextBlock Text="{Binding Label}" Margin="0,8"/>
+                            </controls:MenuToggle>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </Border>
         </Popup>
 

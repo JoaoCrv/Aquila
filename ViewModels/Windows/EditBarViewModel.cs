@@ -87,10 +87,44 @@ public sealed partial class EditBarViewModel(DesktopWidgetService widgets, Setti
     public string PreviewName => PreviewRole ?? "Live";
     public bool IsPreviewing => PreviewRole is not null;
 
+    // --- The pages of the screen being edited (docs/paginas-passo-1, phase 3) ---
+
+    /// <summary>The tabs: the pages of the screen being edited, in order, the one on show checked.</summary>
+    public ObservableCollection<DesktopWidgetService.PageTab> Pages { get; } = [];
+
+    /// <summary>Tabs only with a page to switch to: with one, the bar shows only "+", almost as it was before pages.
+    /// </summary>
+    [ObservableProperty] private bool _hasManyPages;
+
+    /// <summary>Which screen's pages the tabs are — said, and changeable, only while there is more than one.</summary>
+    [ObservableProperty] private bool _hasManyScreens;
+    [ObservableProperty] private string _screenName = string.Empty;
+
+    public IReadOnlyList<ScreenChoice> Screens() => widgets.Screens();
+    public void EditScreen(ScreenChoice screen) => widgets.EditScreen(screen.Key);
+    public void IdentifyScreen(ScreenChoice? screen) => widgets.IdentifyScreen(screen?.Key);
+
+    public void ShowPage(DesktopWidgetService.PageTab page) => widgets.ShowPage(page.File);
+    public void AddPage() => widgets.AddPage();
+    public void RenamePage(DesktopWidgetService.PageTab page, string name) => widgets.RenamePage(page.File, name);
+    public void DuplicatePage(DesktopWidgetService.PageTab page) => widgets.DuplicatePage(page.File);
+    public void MovePage(DesktopWidgetService.PageTab page, int step) => widgets.MovePage(page.File, step);
+    public Task DeletePage(DesktopWidgetService.PageTab page) => widgets.DeletePage(page.File);
+
     /// <summary>Asked again after every change the session makes; cheap enough, and coalesced by the caller.
     /// </summary>
     public void Refresh()
     {
+        // Filled again only when they differ, so a tab's open menu is not pulled from under the pointer.
+        var tabs = widgets.PageTabs();
+        if (!tabs.SequenceEqual(Pages))
+        {            Pages.Clear();
+            foreach (var tab in tabs) Pages.Add(tab);
+        }
+        HasManyPages = tabs.Count > 1;
+        HasManyScreens = widgets.Screens().Count > 1;
+        ScreenName = widgets.EditedScreenName;
+
         var places = widgets.Places();
         var attention = places.Count(p => p.Summary.HasProblem);
 
