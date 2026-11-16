@@ -38,4 +38,8 @@ public sealed class WidgetPage
     /// <summary>The page's own fields this build does not know, by name and as they arrived — written back for the
     /// same reason.</summary>
     public List<(string Name, string Raw)> Extra { get; set; } = [];
+
+    /// <summary>A copy, for an edit session to go back to. The lists are shared: nothing edits one in place — a save
+    /// gives the page a new list of widgets (<c>DesktopLayoutService.Paginate</c>).</summary>
+    public WidgetPage Copy() => (WidgetPage)MemberwiseClone();
 }

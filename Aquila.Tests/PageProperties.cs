@@ -159,6 +159,112 @@ public sealed class PageProperties
         Assert.Equal([added], main.Widgets);
     }
 
+    /// <summary>
+    /// Two pages read from their files stay two pages: each widget belongs to the file it was read from, and a save
+    /// keeps it there. Found by hand in phase 2 — read without its file, every widget went to the page its screen
+    /// showed, and a screen's pages were drawn, then saved, as one.
+    /// </summary>
+    [Fact]
+    public void Pages_read_from_files_stay_apart()
+    {
+        var page = $$"""{ "Surface": "{{ScreenA}}", "Widgets": [ { "Kind": "Clock" }, { "Kind": "Text" } ] }""";
+        var first = DesktopLayoutService.ParsePage(page, "default-page.json");
+        var game = DesktopLayoutService.ParsePage(page.Replace("\"Widgets\"", "\"Order\": -1, \"Widgets\""), "game.json");
+        List<WidgetPage> pages = [first, game];
+        var widgets = pages.SelectMany(p => p.Widgets).ToList();
+
+        Assert.All(first.Widgets, w => Assert.Equal("default-page.json", w.Page));
+
+        DesktopLayoutService.Paginate(pages, widgets, _ => false, _ => "game.json");
+
+        Assert.Equal(2, first.Widgets.Count);
+        Assert.Equal(2, game.Widgets.Count);
+        Assert.Equal("game.json", DesktopLayoutService.Shown(pages, ["DEL-A1B2-DP1"], "DEL-A1B2-DP1", _ => null)["DEL-A1B2-DP1"]);
+    }
+
+    /// <summary>A widget with no page, or sent to another screen, joins the page that screen shows — not its first.</summary>
+    [Fact]
+    public void An_arriving_widget_joins_the_page_its_screen_shows()
+    {
+        var first = new WidgetPage { File = "default-page.json", Surface = ScreenA, Order = 0 };
+        var game = new WidgetPage { File = "game.json", Surface = ScreenA, Order = 1 };
+        var added = new DesktopWidgetDefinition { Surface = ScreenA };
+
+        DesktopLayoutService.Paginate([first, game], [added], _ => false, surface => surface == ScreenA ? "game.json" : null);
+
+        Assert.Equal("game.json", added.Page);
+    }
+
+    // --- Which page each screen shows (phase 2) ---
+
+    private static WidgetPage On(string surface, string file, int order = 0) => new() { Surface = surface, File = file, Order = order };
+    private static readonly Func<string, string?> Nothing = _ => null;
+
+    /// <summary>Each screen shows one page: the one remembered if it is still its own, else its first by order.</summary>
+    [Fact]
+    public void Each_screen_shows_one_page()
+    {
+        List<WidgetPage> pages = [On(ScreenA, "b.json", 1), On(ScreenA, "a.json", 0), On(ScreenB, "c.json")];
+
+        var shown = DesktopLayoutService.Shown(pages, ["DEL-A1B2-DP1", "SAM-0C3D-HDMI1"], "DEL-A1B2-DP1", Nothing);
+        Assert.Equal("a.json", shown["DEL-A1B2-DP1"]);
+        Assert.Equal("c.json", shown["SAM-0C3D-HDMI1"]);
+
+        var remembered = DesktopLayoutService.Shown(pages, ["DEL-A1B2-DP1"], "DEL-A1B2-DP1",
+            screen => screen == "DEL-A1B2-DP1" ? "b.json" : null);
+        Assert.Equal("b.json", remembered["DEL-A1B2-DP1"]);
+
+        // A remembered page the screen no longer has falls back to its first.
+        var gone = DesktopLayoutService.Shown(pages, ["DEL-A1B2-DP1"], "DEL-A1B2-DP1", _ => "c.json");
+        Assert.Equal("a.json", gone["DEL-A1B2-DP1"]);
+    }
+
+    /// <summary>The pages of a screen that is not connected are shown nowhere while a screen here has pages of its
+    /// own — they do not get in the way of what this screen was given.</summary>
+    [Fact]
+    public void A_missing_screen_s_pages_are_not_shown()
+    {
+        List<WidgetPage> pages = [On(ScreenA, "a.json"), On(ScreenB, "b.json")];
+
+        var shown = DesktopLayoutService.Shown(pages, ["DEL-A1B2-DP1"], "DEL-A1B2-DP1", Nothing);
+
+        Assert.Equal(["a.json"], shown.Values);
+    }
+
+    /// <summary>But when no screen here has pages of its own — a monitor swapped, a cable moved — the primary shows
+    /// them, rather than leave the desktop empty; and a second screen with none shows nothing.</summary>
+    [Fact]
+    public void With_no_page_here_the_primary_shows_a_missing_screen_s()
+    {
+        List<WidgetPage> pages = [On(ScreenB, "b.json", 1), On(ScreenB, "c.json", 0)];
+
+        var shown = DesktopLayoutService.Shown(pages, ["NEW-0001-DP1", "NEW-0002-DP2"], "NEW-0001-DP1", Nothing);
+
+        Assert.Equal("c.json", Assert.Single(shown).Value);
+        Assert.Equal("NEW-0001-DP1", shown.Keys.Single());
+    }
+
+    /// <summary>For any pages and any screens: a screen shows at most one page, and only one of its own — except the
+    /// primary, when no screen here has any; no page is shown on two screens.</summary>
+    [Property(MaxTest = 300)]
+    public bool A_screen_shows_one_of_its_own_pages(byte[] layout, byte connected)
+    {
+        var keys = new[] { "K0", "K1", "K2", "K3" };
+        var pages = (layout ?? []).Take(10)
+            .Select((b, i) => On(WidgetSurface.Screen(keys[b % 4]), $"p{i}.json", b / 4 % 3)).ToList();
+        var screens = keys.Where((_, i) => (connected & (1 << i)) != 0).ToList();
+        if (screens.Count == 0) return true;
+
+        var shown = DesktopLayoutService.Shown(pages, screens, screens[0], Nothing);
+        var noneHere = !pages.Any(p => screens.Contains(WidgetSurface.ScreenKeyOf(p.Surface)!));
+
+        return shown.Values.Distinct().Count() == shown.Count
+            && shown.All(pair => pages.Single(p => p.File == pair.Value) is var page
+                && (WidgetSurface.ScreenKeyOf(page.Surface) == pair.Key || (noneHere && pair.Key == screens[0])))
+            && screens.All(s => shown.ContainsKey(s) == (pages.Any(p => WidgetSurface.ScreenKeyOf(p.Surface) == s)
+                                                          || (noneHere && s == screens[0] && pages.Count > 0)));
+    }
+
     /// <summary>A page's file name: lower case, letters and digits joined by hyphens, never a name Windows keeps for
     /// a device, never empty, and never one already taken.</summary>
     [Theory]

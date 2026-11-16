@@ -110,4 +110,9 @@ public class AppSettings
     public string? EditorPanelScreen { get; set; }
     public double EditorPanelLeft { get; set; } = double.NaN;
     public double EditorPanelTop { get; set; } = double.NaN;
+
+    /// <summary>The page each screen shows, by the screen's key and the page's file name, so the desktop opens where it
+    /// was. A screen not named here — or naming a page it no longer has — shows its first page. Here and not in the
+    /// pages: which page is showing belongs to this machine's screens, and a shared page must not bring it.</summary>
+    public Dictionary<string, string> ShowingPages { get; set; } = [];
 }

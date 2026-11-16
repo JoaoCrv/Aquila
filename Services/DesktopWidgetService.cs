@@ -74,6 +74,10 @@ public sealed class DesktopWidgetService
     /// </summary>
     private List<DesktopWidgetDefinition>? _snapshot;
 
+    /// <summary>The pages as they were when the session began, for Discard: a session can make one — a widget sent to
+    /// a screen with none gives it a Default page.</summary>
+    private List<WidgetPage> _pagesAtStart = [];
+
     /// <summary>The widgets a preset was actually edited THROUGH during this session. A variant follows
     /// these and not everything wearing the preset, so "make the clock different" can be answered without
     /// dragging the other five widgets along with it.</summary>
@@ -138,10 +142,19 @@ public sealed class DesktopWidgetService
         }
         _byElement.Clear();
 
+        _shown = ShownPages(surfaces);
         var silent = new List<string>();
 
         foreach (var definition in _widgets)
         {
+            // Only the page each screen shows is drawn. The others cost nothing — but their charts keep enough
+            // readings, which cannot be had back later, for when their page comes into view.
+            if (!_shown.TryGetValue(definition.Page, out var surface))
+            {
+                KeepEnoughHistory(definition, ResolveSensors(definition));
+                continue;
+            }
+
             // Sensors can vanish between runs (hardware changed, driver renamed one). Build returns null
             // when none of them resolve; the definition is kept so the widget comes back if they do.
             var element = Build(definition, _aquila.State);
@@ -150,8 +163,6 @@ public sealed class DesktopWidgetService
                 silent.Add(Names(definition));
                 continue;
             }
-
-            var surface = ResolveSurface(surfaces, definition);
 
             Canvas.SetLeft(element, definition.X);
             Canvas.SetTop(element, definition.Y);
@@ -218,28 +229,81 @@ public sealed class DesktopWidgetService
     private static string Names(DesktopWidgetDefinition definition) =>
         string.IsNullOrWhiteSpace(definition.Title) ? definition.Kind.ToString() : definition.Title;
 
-    /// <summary>
-    /// Finds the surface a widget belongs on, by stable monitor key, falling back to the primary screen so
-    /// a widget whose monitor is unplugged reappears somewhere visible instead of being lost off-screen.
-    /// </summary>
-    private DesktopSurfaceService.Surface ResolveSurface(
-        IReadOnlyList<DesktopSurfaceService.Surface> surfaces, DesktopWidgetDefinition definition)
-    {
-        if (WidgetSurface.ScreenKeyOf(definition.Surface) is { } key)
-        {
-            var match = surfaces.FirstOrDefault(s => s.Key == key);
-            if (match.Canvas is not null) return match;
+    /// <summary>The page each screen shows, by the page's file name, and the screen it is drawn on — set by
+    /// <see cref="Populate"/>. A widget is drawn exactly when its page is here.</summary>
+    private Dictionary<string, DesktopSurfaceService.Surface> _shown = [];
 
-            // A named monitor that is not here may only be unplugged, so its name is kept: forgetting a
-            // widget's real home would strand it on the primary screen for good.
-            return PrimarySurface(surfaces);
+    /// <summary>
+    /// Which page each screen shows (docs/paginas-passo-1): the one settings remember, if it is still the screen's,
+    /// else its first. Every widget is given to a page first — one just added or sent somewhere goes to the page shown
+    /// there — and a page or widget with no screen named at all adopts the primary, as a widget from before screens
+    /// were named always did.
+    ///
+    /// The pages of a screen that is not connected are not drawn and do not rotate: they would get in the way of what
+    /// the screens here were given. A plain notice says so; undocking a laptop is normal, not a fault. The exception is
+    /// when NO screen here has pages of its own — a monitor swapped, a cable moved to another port, and the screen's
+    /// key with it — where the desktop would otherwise go empty: then they show on the primary, as widgets used to.
+    /// </summary>
+    private Dictionary<string, DesktopSurfaceService.Surface> ShownPages(IReadOnlyList<DesktopSurfaceService.Surface> surfaces)
+    {
+        var primary = PrimarySurface(surfaces);
+        var home = WidgetSurface.Screen(primary.Key);
+        foreach (var page in _pages.Where(p => p.Surface.Length == 0)) page.Surface = home;
+        foreach (var widget in (_widgets ?? []).Where(w => w.Surface.Length == 0)) widget.Surface = home;
+
+        string? Remembered(string screen) => _settings.Current.ShowingPages.GetValueOrDefault(screen);
+        if (_widgets is not null)
+            DesktopLayoutService.Paginate(_pages, _widgets, DesktopLayoutService.Taken,
+                surface => Remembered(WidgetSurface.ScreenKeyOf(surface) ?? string.Empty));
+
+        var here = surfaces.Select(s => s.Key).ToList();
+        var shown = DesktopLayoutService.Shown(_pages, here, primary.Key, Remembered)
+            .ToDictionary(pair => pair.Value, pair => surfaces.First(s => s.Key == pair.Key));
+
+        ReportAwayPages(_pages.Count(p =>
+            !(WidgetSurface.ScreenKeyOf(p.Surface) is { } key && here.Contains(key)) && !shown.ContainsKey(p.File)));
+        return shown;
+    }
+
+    /// <summary>
+    /// Puts a widget arriving on a screen — added, pinned, sent or dragged there — on the page that screen shows, and
+    /// so on that page's screen. A screen showing nothing gets a Default page, shown at once.
+    /// </summary>
+    private void Arrive(DesktopWidgetDefinition definition, DesktopSurfaceService.Surface surface)
+    {
+        var page = _pages.Find(p => _shown.TryGetValue(p.File, out var on) && on.Key == surface.Key);
+        if (page is null)
+        {
+            page = new WidgetPage
+            {
+                Surface = WidgetSurface.Screen(surface.Key),
+                File = DesktopLayoutService.FileNameFor(WidgetPage.DefaultName,
+                    name => DesktopLayoutService.Taken(name) || _pages.Exists(p => p.File == name)),
+            };
+            _pages.Add(page);
+            _shown[page.File] = surface;
         }
 
-        // No home named at all — a widget from before surfaces were prefixed. There is nothing to forget,
-        // so it adopts the screen it lands on and stops being homeless on the next save.
-        var primary = PrimarySurface(surfaces);
-        definition.Surface = WidgetSurface.Screen(primary.Key);
-        return primary;
+        definition.Page = page.File;
+        definition.Surface = page.Surface;
+    }
+
+    private void ReportAwayPages(int hidden)
+    {
+        const string key = "pages.away";
+
+        if (hidden == 0)
+        {
+            _notices.Clear(key);
+            return;
+        }
+
+        _notices.Set(
+            key,
+            hidden == 1 ? "A page belongs to a screen that is not connected" : $"{hidden} pages belong to a screen that is not connected",
+            (hidden == 1 ? "Its widgets are" : "Their widgets are")
+            + " not on the desktop, and they come back on their own when that screen is connected again.",
+            Models.StatusKind.Plain);
     }
 
     private static DesktopSurfaceService.Surface PrimarySurface(IReadOnlyList<DesktopSurfaceService.Surface> surfaces)
@@ -450,7 +514,8 @@ public sealed class DesktopWidgetService
         var state = _aquila.State;
         var surfaces = _surfaces.Surfaces;
 
-        return [.. _widgets.Select(definition =>
+        // The pages on show: a widget on another page is not on the desktop to be found, moved or stepped round.
+        return [.. _widgets.Where(w => _shown.ContainsKey(w.Page)).Select(definition =>
         {
             var element = ElementOf(definition);
             var surface = surfaces.FirstOrDefault(s => element is not null && s.Canvas.Children.Contains(element));
@@ -715,6 +780,7 @@ public sealed class DesktopWidgetService
         if (_snapshot is null)
         {
             _snapshot = [.. _widgets.Select(d => d.Clone())];
+            _pagesAtStart = [.. _pages.Select(p => p.Copy())];
             _history.Clear();
             _committed = Capture();
         }
@@ -820,7 +886,7 @@ public sealed class DesktopWidgetService
         foreach (var widget in _widgets)
         {
             if (!before.TryGetValue(widget, out var was)) RefreshWidget(widget);
-            else if (was.Kind != widget.Kind || was.Surface != widget.Surface || SeriesDiffer(was, widget))
+            else if (was.Kind != widget.Kind || was.Surface != widget.Surface || was.Page != widget.Page || SeriesDiffer(was, widget))
                 RefreshWidget(widget);
             else if (presetsChanged || DesktopLayoutService.Serialize([was]) != DesktopLayoutService.Serialize([widget]))
                 RestyleWidget(widget);
@@ -928,6 +994,10 @@ public sealed class DesktopWidgetService
             var dressed = _presets.Drafts.Count > 0;
             _presets.Revert();
             _dressed.Clear();
+
+            // Always, even with the widgets as they were: a widget sent to a screen and back leaves that screen a page
+            // it did not have.
+            _pages = _pagesAtStart;
 
             // Only when something actually differs. Rebuilding every widget to restore a layout identical
             // to the one on screen is work the user would see as a flicker and nothing else.
@@ -1372,8 +1442,10 @@ public sealed class DesktopWidgetService
             Width = kind.DefaultWidth,
             Height = kind.DefaultHeight,
             ZIndex = kind.SitsBehind ? -1 : 0,
-            Surface = _surfaces.Surfaces.Count > 0 ? WidgetSurface.Screen(PrimarySurface(_surfaces.Surfaces).Key) : string.Empty,
         };
+        // On the page the primary screen shows. With the desktop off there is no screen yet: it is given one, and a
+        // page, when the desktop is next drawn.
+        if (_surfaces.Surfaces.Count > 0) Arrive(definition, PrimarySurface(_surfaces.Surfaces));
         if (!string.IsNullOrEmpty(sensorIdentifier))
             definition.Series =
             [
@@ -1435,12 +1507,13 @@ public sealed class DesktopWidgetService
 
         RemoveElementFor(definition);
 
+        // A widget on a page no screen is showing has nothing to draw.
+        if (!_shown.TryGetValue(definition.Page, out var surface)) return;
+
         // An incomplete or unresolvable definition simply renders nothing — the editor can be open with no
         // sensor added yet, and that must not throw.
         var element = Build(definition, _aquila.State);
         if (element is null) return;
-
-        var surface = ResolveSurface(surfaces, definition);
 
         Canvas.SetLeft(element, definition.X);
         Canvas.SetTop(element, definition.Y);
@@ -1770,9 +1843,9 @@ public sealed class DesktopWidgetService
     {
         if (!_byElement.TryGetValue(element, out var definition)) return;
 
-        // Sending a widget to a screen is an explicit choice, so this DOES rewrite the stored monitor —
-        // unlike the fallback when a monitor is merely missing, which keeps the original.
-        definition.Surface = WidgetSurface.Screen(surface.Key);
+        // Sending a widget to a screen is an explicit choice, so this DOES rewrite where it lives — unlike a
+        // monitor merely missing, which keeps the original: it joins the page that screen shows.
+        Arrive(definition, surface);
         definition.X = x;
         definition.Y = y;
         SaveUnlessEditing();

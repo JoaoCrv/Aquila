@@ -62,10 +62,8 @@ public sealed class DesktopLayoutService(ILogger<DesktopLayoutService> logger)
             var file = Path.GetFileName(path);
             try
             {
-                var page = ParsePage(File.ReadAllText(path), (raw, ex) =>
-                    logger.LogWarning(ex, "A widget in {File} could not be read; it is kept as it is and written back: {Widget}", file, raw));
-                page.File = file;
-                pages.Add(page);
+                pages.Add(ParsePage(File.ReadAllText(path), file, (raw, ex) =>
+                    logger.LogWarning(ex, "A widget in {File} could not be read; it is kept as it is and written back: {Widget}", file, raw)));
             }
             catch (Exception ex)
             {
@@ -154,16 +152,20 @@ public sealed class DesktopLayoutService(ILogger<DesktopLayoutService> logger)
     /// <summary>
     /// A page as its file holds it. Its widgets are read one at a time, as the layout always was: a widget this build
     /// cannot read costs only itself and is kept, as it arrived, to be written back (<see cref="WidgetPage.Unread"/>);
-    /// so are the page's own fields this build does not know (<see cref="WidgetPage.Extra"/>). Every widget takes the
-    /// page's screen. Throws when the text is not a page at all.
+    /// so are the page's own fields this build does not know (<see cref="WidgetPage.Extra"/>). Throws when the text is
+    /// not a page at all.
+    ///
+    /// Every widget takes the page's screen AND its file, as the page it belongs to. Without the file a widget belongs
+    /// to no page, and the next save gave every one of them to whichever page its screen showed — all of a screen's
+    /// pages drawn as one, then saved as one.
     /// </summary>
-    public static WidgetPage ParsePage(string text, Action<string, Exception>? skipped = null)
+    public static WidgetPage ParsePage(string text, string file = "", Action<string, Exception>? skipped = null)
     {
         using var document = JsonDocument.Parse(text, _parse);
         if (document.RootElement.ValueKind != JsonValueKind.Object)
             throw new JsonException("The page is not an object.");
 
-        var page = new WidgetPage();
+        var page = new WidgetPage { File = file };
         foreach (var field in document.RootElement.EnumerateObject())
         {
             switch (field.Name)
@@ -177,7 +179,11 @@ public sealed class DesktopLayoutService(ILogger<DesktopLayoutService> logger)
             }
         }
 
-        foreach (var widget in page.Widgets) widget.Surface = page.Surface;
+        foreach (var widget in page.Widgets)
+        {
+            widget.Surface = page.Surface;
+            widget.Page = page.File;
+        }
         return page;
     }
 
@@ -243,11 +249,13 @@ public sealed class DesktopLayoutService(ILogger<DesktopLayoutService> logger)
     /// <summary>
     /// Gives every widget to a page of its own screen, and fills each page's <see cref="WidgetPage.Widgets"/> in the
     /// order of <paramref name="widgets"/>. A widget stays on its page while the page is on its screen; one with no
-    /// page, or whose screen has changed — added, sent to another screen — goes to the first page of its screen, and a
-    /// screen with none gets a Default page. A page with no screen (written by hand without one) takes its widgets'.
-    /// <paramref name="taken"/> says which file names are used outside these pages.
+    /// page, or whose screen has changed, goes to the page its screen shows — <paramref name="showing"/> names it by
+    /// file, for a screen given as its surface — or else to the screen's first; a screen with none gets a Default page.
+    /// A page with no screen (written by hand without one) takes its widgets'. <paramref name="taken"/> says which file
+    /// names are used outside these pages.
     /// </summary>
-    public static void Paginate(List<WidgetPage> pages, IEnumerable<DesktopWidgetDefinition> widgets, Func<string, bool> taken)
+    public static void Paginate(List<WidgetPage> pages, IEnumerable<DesktopWidgetDefinition> widgets, Func<string, bool> taken,
+        Func<string, string?>? showing = null)
     {
         foreach (var page in pages) page.Widgets = [];
 
@@ -258,7 +266,9 @@ public sealed class DesktopLayoutService(ILogger<DesktopLayoutService> logger)
 
             if (page is null || page.Surface != widget.Surface)
             {
-                page = pages.Where(p => p.Surface == widget.Surface).OrderBy(p => p.Order).FirstOrDefault();
+                var own = pages.Where(p => p.Surface == widget.Surface).OrderBy(p => p.Order).ToList();
+                var shown = showing?.Invoke(widget.Surface);
+                page = own.Find(p => p.File == shown) ?? own.FirstOrDefault();
                 if (page is null)
                 {
                     page = new WidgetPage
@@ -273,6 +283,30 @@ public sealed class DesktopLayoutService(ILogger<DesktopLayoutService> logger)
 
             page.Widgets.Add(widget);
         }
+    }
+
+    /// <summary>
+    /// The page each screen shows, as screen key → page file: the one <paramref name="remembered"/> names, if it is
+    /// still the screen's, else its first. The pages of a screen that is not in <paramref name="screens"/> are shown
+    /// nowhere — unless no screen here has a page of its own (a monitor swapped, a cable moved, and the screen's key
+    /// with it), when the primary shows them rather than leave the desktop empty.
+    /// </summary>
+    public static Dictionary<string, string> Shown(IReadOnlyList<WidgetPage> pages, IReadOnlyCollection<string> screens,
+        string primary, Func<string, string?> remembered)
+    {
+        bool IsHere(WidgetPage page) => WidgetSurface.ScreenKeyOf(page.Surface) is { } key && screens.Contains(key);
+        var noneHere = !pages.Any(IsHere);
+
+        var shown = new Dictionary<string, string>();
+        foreach (var screen in screens)
+        {
+            var own = pages.Where(p => WidgetSurface.ScreenKeyOf(p.Surface) == screen).ToList();
+            if (own.Count == 0 && noneHere && screen == primary) own = [.. pages];
+
+            var page = own.Find(p => p.File == remembered(screen)) ?? own.OrderBy(p => p.Order).FirstOrDefault();
+            if (page is not null) shown[screen] = page.File;
+        }
+        return shown;
     }
 
     /// <summary>Names Windows keeps for devices, which no file may take, whatever its extension.</summary>

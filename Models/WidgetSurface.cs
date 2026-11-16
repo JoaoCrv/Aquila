@@ -1,12 +1,13 @@
 namespace Aquila.Models;
 
 /// <summary>
-/// Where a widget lives, written as one prefixed string: <c>screen:DEL-A1B2-DP1</c> today,
-/// <c>page:overview</c> when pages arrive.
+/// Where a page of widgets lives, written as one prefixed string: <c>screen:DEL-A1B2-DP1</c> — a monitor's desktop.
+/// A window (docs/paginas-visao, step 2) will be another prefix, so the string can grow a namespace without a
+/// second field beside it.
 ///
-/// One field rather than a ScreenKey beside a PageId with one of them always empty — two fields where only
-/// one can be set is a shape that invites both to be set, and nothing to say which wins. The prefix makes
-/// the namespaces explicit and costs one parse where the surface is resolved.
+/// It is the page's (<see cref="WidgetPage.Surface"/>), not the widget's: a widget belongs to the page whose file
+/// holds it and takes its screen. Pages were once going to be a prefix here too (<c>page:overview</c>); they became
+/// files of their own instead, so one page can be shared without the others.
 ///
 /// Only the screen half is here because only screens exist. A surface with any other prefix simply is not a
 /// screen, which is all the resolver needs to know until there is something else to resolve.
