@@ -144,39 +144,53 @@ public sealed class DesktopWidgetService
         }
         _byElement.Clear();
 
+        // A page turning half-way is over: every screen is drawn again, whole and at once.
+        _turnOf.Clear();
+        foreach (var surface in surfaces)
+        {
+            surface.Canvas.BeginAnimation(UIElement.OpacityProperty, null);
+            surface.Canvas.Opacity = 1;
+        }
+
         _shown = ShownPages(surfaces);
-        var silent = new List<string>();
+        _silent.Clear();
 
         foreach (var definition in _widgets)
         {
             // Only the page each screen shows is drawn. The others cost nothing — but their charts keep enough
             // readings, which cannot be had back later, for when their page comes into view.
-            if (!_shown.TryGetValue(definition.Page, out var surface))
-            {
-                KeepEnoughHistory(definition, ResolveSensors(definition));
-                continue;
-            }
-
-            // Sensors can vanish between runs (hardware changed, driver renamed one). Build returns null
-            // when none of them resolve; the definition is kept so the widget comes back if they do.
-            var element = Build(definition, _aquila.State);
-            if (element is null)
-            {
-                silent.Add(Names(definition));
-                continue;
-            }
-
-            Canvas.SetLeft(element, definition.X);
-            Canvas.SetTop(element, definition.Y);
-            surface.Canvas.Children.Add(element);
-            _byElement[element] = definition;
+            if (_shown.TryGetValue(definition.Page, out var surface)) Place(definition, surface);
+            else KeepEnoughHistory(definition, ResolveSensors(definition));
         }
 
-        ReportSilentWidgets(silent, hardware);
+        ReportSilentWidgets(hardware);
 
         // Every element is new, so the outlines are too — including the selected widget's, which now has a new
         // element to be drawn around.
         ShowSelection();
+        ScheduleRotation();
+    }
+
+    /// <summary>The widgets on show that draw nothing, for <see cref="ReportSilentWidgets"/>: counted again from nothing
+    /// by <see cref="Populate"/>, and for one screen by a page turning.</summary>
+    private readonly HashSet<DesktopWidgetDefinition> _silent = [];
+
+    /// <summary>Draws one widget on a screen. Sensors can vanish between runs (hardware changed, a driver renamed one):
+    /// Build returns null when none of them resolve, and the definition is kept so the widget comes back if they do.
+    /// </summary>
+    private void Place(DesktopWidgetDefinition definition, DesktopSurfaceService.Surface surface)
+    {
+        var element = Build(definition, _aquila.State);
+        if (element is null)
+        {
+            _silent.Add(definition);
+            return;
+        }
+
+        Canvas.SetLeft(element, definition.X);
+        Canvas.SetTop(element, definition.Y);
+        surface.Canvas.Children.Add(element);
+        _byElement[element] = definition;
     }
 
     /// <summary>
@@ -202,10 +216,11 @@ public sealed class DesktopWidgetService
     /// condition is raised: that would tie this notice to another one by its key, which is the general
     /// dependency mechanism we chose not to build, smuggled in for one case.
     /// </summary>
-    private void ReportSilentWidgets(List<string> silent, HardwareNode hardware)
+    private void ReportSilentWidgets(HardwareNode hardware)
     {
         const string key = "widgets.silent";
 
+        var silent = _silent.Select(Names).ToList();
         var nothingToRead = hardware.Cpus.Count == 0 && hardware.Gpus.Count == 0
             && hardware.Storages.Count == 0 && hardware.Networks.Count == 0;
 
@@ -380,7 +395,8 @@ public sealed class DesktopWidgetService
     public void RenamePage(string file, string name)
     {
         var page = _pages.Find(p => p.File == file);
-        name = name.Trim();        if (page is null || name.Length == 0 || name == page.Name) return;
+        name = name.Trim();
+        if (page is null || name.Length == 0 || name == page.Name) return;
 
         // The file keeps its name: it is the page's identity, and what settings remember it by.
         page.Name = name;
@@ -461,6 +477,157 @@ public sealed class DesktopWidgetService
         RefreshWidget(definition);
         if (ElementOf(definition) is { } element) _surfaces.Nudge(element, 0, 0);   // held on its new screen
         else if (definition == _selected) Select(null);
+    }
+
+    // --- Pages turning (docs/paginas-passo-1, phase 4) ---
+
+    /// <summary>Each turning screen's timer, by the screen's key: running while its pages turn on their own — never in
+    /// an edit session — and started again whenever one of its pages is shown by hand.</summary>
+    private readonly Dictionary<string, System.Windows.Threading.DispatcherTimer> _rotations = [];
+
+    /// <summary>The latest turn on each screen, by the screen's key: a fade that ends after a later turn began leaves the
+    /// screen to that one. Numbered from one count for all screens, so no number is given twice.</summary>
+    private readonly Dictionary<string, int> _turnOf = [];
+    private int _turns;
+
+    /// <summary>The screens a page can be turned on — connected, with two pages or more of their own — for the tray's
+    /// Next page.</summary>
+    public IReadOnlyList<(string Key, string Label)> TurningScreens() =>
+        [.. _surfaces.Surfaces.Where(s => PagesOn(s.Key).Count > 1).Select(s => (s.Key, s.Label))];
+
+    /// <summary>Shows a screen's next page, round again after the last — the tray's Next page. In an edit session it is
+    /// a tab clicked, at once.</summary>
+    public void NextPage(string screenKey) => Next(screenKey, byHand: true);
+
+    private void Next(string screenKey, bool byHand)
+    {
+        var surface = _surfaces.Surfaces.FirstOrDefault(s => s.Key == screenKey);
+        if (surface.Canvas is null || DesktopLayoutService.NextPage(PagesOn(screenKey), ShownOn(screenKey)) is not { } file)
+            return;
+
+        if (_snapshot is not null)
+        {
+            _editedScreen = screenKey;
+            ShowPage(file);
+            return;
+        }
+
+        Turn(surface, file, byHand);
+    }
+
+    /// <summary>
+    /// Shows another page on a screen, outside an edit session: the page leaving fades out, the one coming in is built
+    /// while nothing shows and fades in once laid out, so it is never seen being put together — at Motion's speed each
+    /// way, and at once with motion off. Only this screen is drawn again; the others carry on untouched.
+    ///
+    /// The canvas fades, not each widget: it holds this screen's page and nothing else. And the window is fitted to the
+    /// new widgets (#50) while the canvas is clear, so a window moving under widgets on show can never blink.
+    ///
+    /// A turn by hand is written at once and starts the screen's count again. One the timer made is only remembered,
+    /// and reaches the file with the next save of settings: a screen turning every few seconds would otherwise write it
+    /// every few seconds, for a page it will leave again shortly anyway.
+    /// </summary>
+    private void Turn(DesktopSurfaceService.Surface surface, string file, bool byHand)
+    {
+        _settings.Current.ShowingPages[surface.Key] = file;
+        if (byHand)
+        {
+            _settings.Save();
+            Restart(surface.Key);
+        }
+
+        if (ShownOn(surface.Key) is { } leaving) _shown.Remove(leaving);
+        _shown[file] = surface;
+
+        var turn = _turnOf[surface.Key] = ++_turns;
+        bool Current() => _turnOf.GetValueOrDefault(surface.Key) == turn;
+
+        var canvas = surface.Canvas;
+        if (!Motion.Enabled)
+        {
+            Redraw(surface);
+            Motion.To(canvas, UIElement.OpacityProperty, 1);
+            return;
+        }
+
+        Motion.To(canvas, UIElement.OpacityProperty, 0, arrived: () =>
+        {
+            if (!Current()) return;
+            if (_snapshot is not null)
+            {
+                Populate();   // an edit session began meanwhile: drawn as it draws, whole
+                return;
+            }
+
+            Redraw(surface);
+            canvas.Dispatcher.BeginInvoke(() =>
+            {
+                if (Current()) Motion.To(canvas, UIElement.OpacityProperty, 1);
+            }, System.Windows.Threading.DispatcherPriority.Loaded);
+        });
+    }
+
+    /// <summary>One screen drawn again from nothing: its widgets taken down, and those of the page it shows now built.
+    /// </summary>
+    private void Redraw(DesktopSurfaceService.Surface surface)
+    {
+        foreach (var element in _byElement.Keys.Where(e => VisualTreeHelper.GetParent(e) == surface.Canvas).ToList())
+        {
+            surface.Canvas.Children.Remove(element);
+            DetachSensor(element);
+            _byElement.Remove(element);
+        }
+
+        _silent.RemoveWhere(definition => !_shown.ContainsKey(definition.Page));
+        var file = ShownOn(surface.Key);
+        foreach (var definition in _widgets ?? [])
+            if (definition.Page == file) Place(definition, surface);
+
+        ReportSilentWidgets(_aquila.State.Hardware);
+    }
+
+    /// <summary>
+    /// Sets each screen's timer from settings: running for every connected screen told to turn that has two pages or
+    /// more of its own, and for none during an edit session. A timer that would run as it does keeps its count. Asked
+    /// whenever what it depends on may have changed: by <see cref="Populate"/>, and as a session begins and ends.
+    /// </summary>
+    private void ScheduleRotation()
+    {
+        var wanted = new Dictionary<string, TimeSpan>();
+        if (_snapshot is null)
+            foreach (var surface in _surfaces.Surfaces)
+                if (_settings.Current.PageRotation.GetValueOrDefault(surface.Key) is { Rotate: true } rule
+                    && PagesOn(surface.Key).Count > 1)
+                    wanted[surface.Key] = rule.Every;
+
+        foreach (var (key, timer) in _rotations.ToList())
+        {
+            if (wanted.TryGetValue(key, out var every) && every == timer.Interval) continue;
+            timer.Stop();
+            _rotations.Remove(key);
+        }
+
+        foreach (var (key, every) in wanted)
+        {
+            if (_rotations.ContainsKey(key)) continue;
+
+            // The surface can be turned off without a word to this service; a timer finding it off does nothing.
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = every };
+            timer.Tick += (_, _) =>
+            {
+                if (_surfaces.IsShown && _snapshot is null) Next(key, byHand: false);
+            };
+            _rotations[key] = timer;
+            timer.Start();
+        }
+    }
+
+    /// <summary>A page shown by hand: that screen's count starts again.</summary>
+    private void Restart(string screenKey)
+    {
+        if (!_rotations.TryGetValue(screenKey, out var timer)) return;
+        timer.Stop();
+        timer.Start();
     }
 
     private void ReportAwayPages(int hidden)
@@ -999,6 +1166,7 @@ public sealed class DesktopWidgetService
             _editedScreen = null;
             _history.Clear();
             _committed = Capture();
+            ScheduleRotation();   // pages hold still while they are edited
         }
 
         ShowEditorPanel();
@@ -1235,6 +1403,8 @@ public sealed class DesktopWidgetService
             }
             else if (dressed) RestyleAll();
         }
+
+        ScheduleRotation();   // the pages turn again, each count from the start
     }
 
     /// <summary>

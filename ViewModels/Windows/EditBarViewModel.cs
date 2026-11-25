@@ -118,7 +118,8 @@ public sealed partial class EditBarViewModel(DesktopWidgetService widgets, Setti
         // Filled again only when they differ, so a tab's open menu is not pulled from under the pointer.
         var tabs = widgets.PageTabs();
         if (!tabs.SequenceEqual(Pages))
-        {            Pages.Clear();
+        {
+            Pages.Clear();
             foreach (var tab in tabs) Pages.Add(tab);
         }
         HasManyPages = tabs.Count > 1;

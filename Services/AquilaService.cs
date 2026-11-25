@@ -100,7 +100,7 @@ public class AquilaService(IEnumerable<IHardwareDriver> drivers, AquilaState sta
             }
         }
 
-        _timer.Interval = TimeSpan.FromSeconds(1);
+        SetInterval(1000);
         _timer.Tick += OnTick;
 
         // The first poll on this thread, whole, before anything else looks: the sensor explorer reads
@@ -119,7 +119,10 @@ public class AquilaService(IEnumerable<IHardwareDriver> drivers, AquilaState sta
     }
 
     public void SetInterval(int milliseconds)
-        => _timer.Interval = TimeSpan.FromMilliseconds(milliseconds);
+    {
+        _timer.Interval = TimeSpan.FromMilliseconds(milliseconds);
+        SensorNode.HistoryStep = _timer.Interval;
+    }
 
     /// <summary>
     /// Announces every reading again, unchanged.

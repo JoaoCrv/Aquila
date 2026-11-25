@@ -180,6 +180,7 @@ public sealed class NumberTile : UserControl, ISensorPiece, INumberStyle, INumbe
         if (wanted)
         {
             _sensor!.History.CollectionChanged += OnRead;
+            Seed(_sensor);
             return;
         }
 
@@ -212,6 +213,24 @@ public sealed class NumberTile : UserControl, ISensorPiece, INumberStyle, INumbe
         // Only what the rule can still count.
         var oldest = now - SensorTrend.Kept;
         _samples.RemoveAll(sample => sample.At <= oldest);
+
+        ShowTrendOf(now);
+    }
+
+    /// <summary>
+    /// The readings from before this piece was on screen, out of the node's history, a poll apart with the newest now:
+    /// otherwise a page coming into view would show no arrow for the rule's first 13 s, every time it came. The history
+    /// writes a missing reading as a nought, so a gap among these reads as one; the samples taken from here on are exact.
+    /// </summary>
+    private void Seed(SensorNode sensor)
+    {
+        var now = Now;
+        var history = sensor.History;
+        for (var i = 0; i < history.Count; i++)
+        {
+            var at = now - SensorNode.HistoryStep * (history.Count - 1 - i);
+            if (at > now - SensorTrend.Kept) _samples.Add((at, (float)history[i]));
+        }
 
         ShowTrendOf(now);
     }

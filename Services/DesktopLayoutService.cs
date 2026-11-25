@@ -309,6 +309,17 @@ public sealed class DesktopLayoutService(ILogger<DesktopLayoutService> logger)
         return shown;
     }
 
+    /// <summary>The page after <paramref name="current"/> among one screen's own <paramref name="pages"/>, by their
+    /// order and round again — or none, with fewer than two. A screen showing a page not among them starts at its
+    /// first.</summary>
+    public static string? NextPage(IReadOnlyList<WidgetPage> pages, string? current)
+    {
+        if (pages.Count < 2) return null;
+
+        var ordered = pages.OrderBy(p => p.Order).ToList();
+        return ordered[(ordered.FindIndex(p => p.File == current) + 1) % ordered.Count].File;
+    }
+
     /// <summary>Names Windows keeps for devices, which no file may take, whatever its extension.</summary>
     private static readonly HashSet<string> Reserved =
     [

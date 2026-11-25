@@ -265,6 +265,40 @@ public sealed class PageProperties
                                                           || (noneHere && s == screens[0] && pages.Count > 0)));
     }
 
+    /// <summary>A screen's pages turn in their order and round again; one showing a page not its own starts at its
+    /// first; with one page or none there is nothing to turn to.</summary>
+    [Fact]
+    public void The_next_page_follows_the_order_round_again()
+    {
+        List<WidgetPage> pages = [On(ScreenA, "c.json", 2), On(ScreenA, "a.json", 0), On(ScreenA, "b.json", 1)];
+
+        Assert.Equal("b.json", DesktopLayoutService.NextPage(pages, "a.json"));
+        Assert.Equal("c.json", DesktopLayoutService.NextPage(pages, "b.json"));
+        Assert.Equal("a.json", DesktopLayoutService.NextPage(pages, "c.json"));
+        Assert.Equal("a.json", DesktopLayoutService.NextPage(pages, "elsewhere.json"));
+        Assert.Null(DesktopLayoutService.NextPage([On(ScreenA, "a.json")], "a.json"));
+        Assert.Null(DesktopLayoutService.NextPage([], null));
+    }
+
+    /// <summary>For any pages, orders repeated or not: turning as many times as there are pages shows each once and
+    /// comes back to the first.</summary>
+    [Property(MaxTest = 200)]
+    public bool Turning_shows_every_page_once(byte[] orders)
+    {
+        var pages = (orders ?? []).Take(12).Select((b, i) => On(ScreenA, $"p{i}.json", b % 5)).ToList();
+        if (pages.Count < 2) return DesktopLayoutService.NextPage(pages, pages.FirstOrDefault()?.File) is null;
+
+        var at = pages[0].File;
+        var seen = new List<string>();
+        for (var i = 0; i < pages.Count; i++)
+        {
+            at = DesktopLayoutService.NextPage(pages, at)!;
+            seen.Add(at);
+        }
+
+        return at == pages[0].File && seen.Distinct().Count() == pages.Count;
+    }
+
     /// <summary>A page's file name: lower case, letters and digits joined by hyphens, never a name Windows keeps for
     /// a device, never empty, and never one already taken.</summary>
     [Theory]
