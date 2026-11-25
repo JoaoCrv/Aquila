@@ -31,4 +31,20 @@ public sealed class SettingsProperties
 
         Assert.Equal((120d, -8.5d, 2000), (settings.WindowLeft, settings.WindowTop, settings.PollingIntervalMs));
     }
+
+    /// <summary>A file edited by hand, with a comment and a comma after its last field, reads as it says.</summary>
+    [Fact]
+    public void A_settings_file_edited_by_hand_reads()
+    {
+        var settings = SettingsService.Read("""
+            {
+              // turned on by hand
+              "PageRotation": { "K1": { "Rotate": true, "Seconds": 10, }, },
+              "PollingIntervalMs": 2000,
+            }
+            """);
+
+        Assert.Equal((true, 10, 2000), (settings.PageRotation["K1"].Rotate, settings.PageRotation["K1"].Seconds,
+            settings.PollingIntervalMs));
+    }
 }
