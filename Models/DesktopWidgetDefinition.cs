@@ -276,6 +276,14 @@ public class DesktopWidgetDefinition
     /// </summary>
     public string Preset { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The folder this widget is in, by name, among the widgets of its page — empty for none (docs/selecao-e-pastas).
+    /// A folder is the set of widgets carrying its name and nothing more: no place, size, layer or settings of its own,
+    /// so it can never disagree with its widgets, and the file stays a flat list a bad folder cannot take widgets down
+    /// with. The third of the idiom, after <see cref="Surface"/> (which screen) and <see cref="Preset"/> (which clothes).
+    /// </summary>
+    public string Group { get; set; } = string.Empty;
+
     // --- Content the preset must never hold ---
     //
     // Appearance is shared and travels; these do not. A preset that carried the words would rename every

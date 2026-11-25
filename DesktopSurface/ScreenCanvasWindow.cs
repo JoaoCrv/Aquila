@@ -54,8 +54,8 @@ internal sealed class ScreenCanvasWindow : Window
     private Rect _resizeFrom;
     private Point _resizePointer;
 
-    // A widget pointed at from the edit bar's list, drawn over its other outline; never more than one.
-    private HighlightAdorner? _highlight;
+    // The widgets pointed at from the edit bar's list — one, or a folder's — drawn over their other outlines.
+    private readonly List<HighlightAdorner> _highlights = [];
 
     private readonly ExtentCanvas _surface = new();
     private readonly TranslateTransform _shift = new();
@@ -297,16 +297,21 @@ internal sealed class ScreenCanvasWindow : Window
         _setBox.Box = all;
     }
 
-    /// <summary>Draws one widget of this screen as pointed at, or none — see <see cref="HighlightAdorner"/>.</summary>
-    public void SetHighlighted(UIElement? widget, Brush accent, Brush onAccent, string label)
+    /// <summary>Draws the widgets of this screen among <paramref name="widgets"/> as pointed at, or none — see
+    /// <see cref="HighlightAdorner"/>. The label once, over the first: the frontmost, as the list gives them.</summary>
+    public void SetHighlighted(IReadOnlyCollection<UIElement> widgets, Brush accent, Brush onAccent, string label)
     {
         var layer = AdornerLayer.GetAdornerLayer(Surface);
-        if (_highlight is not null) layer?.Remove(_highlight);
-        _highlight = null;
+        foreach (var highlight in _highlights) layer?.Remove(highlight);
+        _highlights.Clear();
 
-        if (!_editing || widget is null || layer is null || !Surface.Children.Contains(widget)) return;
-        _highlight = new HighlightAdorner(widget, accent, onAccent, label);
-        layer.Add(_highlight);
+        if (!_editing || layer is null) return;
+        foreach (var widget in widgets.Where(Surface.Children.Contains))
+        {
+            var highlight = new HighlightAdorner(widget, accent, onAccent, _highlights.Count == 0 ? label : string.Empty);
+            layer.Add(highlight);
+            _highlights.Add(highlight);
+        }
     }
 
     private void OnResizeStarted()
@@ -379,8 +384,8 @@ internal sealed class ScreenCanvasWindow : Window
             layer?.Remove(adorner);
         _adorners.Clear();
 
-        if (_highlight is not null) layer?.Remove(_highlight);
-        _highlight = null;
+        foreach (var highlight in _highlights) layer?.Remove(highlight);
+        _highlights.Clear();
 
         if (_setBox is not null) layer?.Remove(_setBox);
         _setBox = null;

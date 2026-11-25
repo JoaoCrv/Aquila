@@ -295,7 +295,7 @@ public partial class EditBar : Wpf.Ui.Controls.FluentWindow
     {
         Activate();
         ViewModel.Search = string.Empty;
-        ViewModel.FillGroups();
+        ViewModel.FillSections();
         WidgetsMenu.IsOpen = true;
         Dispatcher.BeginInvoke(() => SearchBox.Focus(), DispatcherPriority.Input);
     }
@@ -313,18 +313,25 @@ public partial class EditBar : Wpf.Ui.Controls.FluentWindow
 
     private void Row_MouseEnter(object sender, MouseEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: WidgetRow row }) ViewModel.Highlight(row);
+        if (sender is FrameworkElement { DataContext: { } row }) ViewModel.Highlight(row);
     }
 
     private void Row_MouseLeave(object sender, MouseEventArgs e) => ViewModel.Highlight(null);
 
-    /// <summary>Selects the widget — one that draws nothing included, which is why the list exists — after the menu
-    /// has gone, so the panel opens on a clear desktop.</summary>
+    /// <summary>Selects the widget — one that draws nothing included, which is why the list exists — or every widget
+    /// of a folder, after the menu has gone, so the panel opens on a clear desktop.</summary>
     private void Row_Click(object sender, MouseButtonEventArgs e)
     {
-        if (sender is not FrameworkElement { DataContext: WidgetRow row }) return;
+        if (sender is not FrameworkElement { DataContext: { } row }) return;
 
         WidgetsMenu.IsOpen = false;
         ViewModel.Select(row);
+    }
+
+    /// <summary>A folder's chevron: its widgets shown or hidden in the list, the folder left unchosen.</summary>
+    private void Folder_Toggle(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: FolderRow folder }) ViewModel.Toggle(folder);
+        e.Handled = true;
     }
 }

@@ -403,12 +403,24 @@
                          scrolling panel, as far as they could be from the thing they act on.
 
                          Icons, not labelled buttons: full buttons would turn the header into a toolbar, and the
-                         header is also the handle the panel is dragged by. Duplicate and Remove in the widget's
-                         view; the preset's menu in the preset's. Close always: the panel exists only while a widget
-                         is selected, and closing it is letting go of the selection. -->
+                         header is also the handle the panel is dragged by. Group, Ungroup, Duplicate and Remove in
+                         the widget's view — Group and Ungroup here as well as on keys, since another program may
+                         hold the keys (AMD's software took Ctrl+Shift+G on João's machine); the preset's menu in the
+                         preset's. Close always: the panel exists only while a widget is selected, and closing it is
+                         letting go of the selection. -->
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,2,0,0">
                         <StackPanel Orientation="Horizontal"
                                     Visibility="{Binding ViewModel.ShowsWidgetHeader, Converter={StaticResource BoolToVisibility}}">
+                            <ui:Button Style="{StaticResource IconButton}" Margin="6,0,0,0"
+                                       Icon="{ui:SymbolIcon Group24}"
+                                       ToolTip="Group (Ctrl+G)" AutomationProperties.Name="Group (Ctrl+G)"
+                                       Click="Group_Click"/>
+                            <ui:Button Style="{StaticResource IconButton}" Margin="6,0,0,0"
+                                       Icon="{ui:SymbolIcon GroupDismiss24}"
+                                       ToolTip="Ungroup (Ctrl+Shift+G)" AutomationProperties.Name="Ungroup (Ctrl+Shift+G)"
+                                       ToolTipService.ShowOnDisabled="True"
+                                       IsEnabled="{Binding ViewModel.CanUngroup}"
+                                       Click="Ungroup_Click"/>
                             <ui:Button Style="{StaticResource IconButton}" Margin="6,0,0,0"
                                        Icon="{ui:SymbolIcon Copy24}"
                                        ToolTip="Duplicate (Ctrl+D)" AutomationProperties.Name="Duplicate (Ctrl+D)"
@@ -1393,6 +1405,20 @@
                                       DisplayMemberPath="Name"/>
                         </ui:CardControl>
 
+                        <!-- The folder it is in, among its page's: picked, or typed for a new one; empty is none. -->
+                        <ui:CardControl Style="{StaticResource Row}" Icon="{ui:SymbolIcon Folder24}">
+                            <ui:CardControl.Header>
+                                <StackPanel>
+                                    <TextBlock Text="Group"/>
+                                    <TextBlock Style="{StaticResource SettingHint}"
+                                               Text="Pick one or type a name · Ctrl+G makes a new one"/>
+                                </StackPanel>
+                            </ui:CardControl.Header>
+                            <ComboBox MinWidth="200" IsEditable="True" IsTextSearchEnabled="False"
+                                      ItemsSource="{Binding ViewModel.GroupNames}"
+                                      Text="{Binding ViewModel.GroupName, UpdateSourceTrigger=PropertyChanged}"/>
+                        </ui:CardControl>
+
                         <!-- Which widget draws on top where two overlap — said in words, with a step each way.
                              A slider from −5 to 10 said a number, and moving it from 0 to 1 could change nothing
                              anyone could see; each press here passes one widget that overlaps this one. -->
@@ -1455,6 +1481,21 @@
                                   ItemsSource="{Binding ViewModel.Pages}"
                                   SelectedItem="{Binding ViewModel.SelectedPage}"
                                   DisplayMemberPath="Name"/>
+                    </ui:CardControl>
+
+                    <!-- The folder they are all in: a name picked or typed puts them in it — with a whole folder
+                         chosen, from the bar's list, that renames it. -->
+                    <ui:CardControl Style="{StaticResource Row}" Icon="{ui:SymbolIcon Folder24}">
+                        <ui:CardControl.Header>
+                            <StackPanel>
+                                <TextBlock Text="Group"/>
+                                <TextBlock Style="{StaticResource SettingHint}"
+                                           Text="Pick one or type a name · Ctrl+G makes a new one"/>
+                            </StackPanel>
+                        </ui:CardControl.Header>
+                        <ComboBox MinWidth="200" IsEditable="True" IsTextSearchEnabled="False"
+                                  ItemsSource="{Binding ViewModel.GroupNames}"
+                                  Text="{Binding ViewModel.GroupName, UpdateSourceTrigger=PropertyChanged}"/>
                     </ui:CardControl>
 
                     <TextBlock FontSize="12" Opacity="0.7" TextWrapping="Wrap" Margin="0,16,0,0"

@@ -939,12 +939,53 @@ public sealed class DesktopWidgetService
         (Application.Current.TryFindResource("Aquila.Chrome.Accent") as Brush ?? Brushes.DodgerBlue,
          Application.Current.TryFindResource("TextOnAccentFillColorPrimaryBrush") as Brush ?? Brushes.White);
 
-    /// <summary>Draws a widget as pointed at from the edit bar's list, or none, with a label saying what it is.
-    /// A widget that draws nothing has nothing to point at; the list is where it is reached.</summary>
-    public void Highlight(DesktopWidgetDefinition? definition, string label)
+    /// <summary>Draws widgets as pointed at from the edit bar's list — one, a folder's, or none — with a label saying
+    /// what they are. A widget that draws nothing has nothing to point at; the list is where it is reached.</summary>
+    public void Highlight(IReadOnlyList<DesktopWidgetDefinition> definitions, string label)
     {
         var (accent, onAccent) = AccentColours();
-        _surfaces.SetHighlighted(ElementOf(definition), accent, onAccent, label);
+        _surfaces.SetHighlighted([.. definitions.Select(ElementOf).OfType<UIElement>()], accent, onAccent, label);
+    }
+
+    // --- Folders (docs/selecao-e-pastas, phase 2) ---
+
+    /// <summary>Several widgets chosen together from the edit bar's list — a folder's, all of them.</summary>
+    public void SelectTogether(IReadOnlyList<DesktopWidgetDefinition> widgets) => SetSelection(widgets);
+
+    /// <summary>The folders of a widget's page, by name, for the panel's Group field.</summary>
+    private IReadOnlyList<string> FoldersOf(DesktopWidgetDefinition definition) =>
+        [.. (_widgets ?? []).Where(w => w.Page == definition.Page && w.Group.Length > 0).Select(w => w.Group).Distinct()
+            .Order(StringComparer.CurrentCulture)];
+
+    /// <summary>Every widget selected into the folder named — one the page has, or a new one — or into none, for an
+    /// empty name. Typed in the panel's Group field, so a name typed is one step once it settles.</summary>
+    private void PutInGroup(string name)
+    {
+        foreach (var definition in _selection) definition.Group = name;
+        SaveUnlessEditing();
+        RefreshBarSoon();
+    }
+
+    /// <summary>Ctrl+G: every widget selected into a new folder, the first free "Group N" of their page — shown in the
+    /// panel's Group field at once, to be named there.</summary>
+    private void GroupSelected()
+    {
+        if (_selection.Count == 0 || _widgets is null) return;
+
+        var page = _selection[0].Page;
+        PutInGroup(EditMode.Folders.NewName(_widgets.Where(w => w.Page == page).Select(w => w.Group)));
+        Step();
+        KeepSelection(reload: true);
+    }
+
+    /// <summary>Ctrl+Shift+G: every widget selected out of its folder; each stays where it is.</summary>
+    private void UngroupSelected()
+    {
+        if (_selection.All(w => w.Group.Length == 0)) return;
+
+        PutInGroup(string.Empty);
+        Step();
+        KeepSelection(reload: true);
     }
 
     /// <summary>
@@ -1057,11 +1098,22 @@ public sealed class DesktopWidgetService
     /// A copy of each selected widget, a little down and to the right, and the copies selected in their place. Each
     /// put right after its original in the list, so it draws over it, as a copy laid on top should; held on their
     /// screen as one, the way a nudge holds them, since sixteen DIPs can take a widget at the edge past it — and so the
-    /// copies keep the distances the originals had.
+    /// copies keep the distances the originals had. A folder copied whole makes a folder of its own, "CPU" giving
+    /// "CPU 2"; a widget copied out of a folder stays in it.
     /// </summary>
     private void DuplicateSelected()
     {
         if (_selection.Count == 0 || _widgets is null) return;
+
+        var page = _selection[0].Page;
+        var taken = _widgets.Where(w => w.Page == page).Select(w => w.Group).ToList();
+        var renamed = new Dictionary<string, string>();
+        foreach (var name in _selection.Select(w => w.Group).Where(name => name.Length > 0).Distinct())
+        {
+            if (!_widgets.Where(w => w.Page == page && w.Group == name).All(_selection.Contains)) continue;
+            renamed[name] = EditMode.Folders.CopyName(name, taken);
+            taken.Add(renamed[name]);
+        }
 
         var copies = new List<DesktopWidgetDefinition>();
         foreach (var original in _widgets.Where(_selection.Contains).ToList())
@@ -1069,6 +1121,7 @@ public sealed class DesktopWidgetService
             var copy = original.Clone();
             copy.X += 16;
             copy.Y += 16;
+            copy.Group = renamed.GetValueOrDefault(original.Group, original.Group);
             _widgets.Insert(_widgets.IndexOf(original) + 1, copy);
             copies.Add(copy);
         }
@@ -1167,6 +1220,10 @@ public sealed class DesktopWidgetService
         _panel.ViewModel.Restack = Restack;
         _panel.ViewModel.WearByAll = WearBySelected;
         _panel.ViewModel.MoveAllToPage = MoveSelectedToPage;
+        _panel.ViewModel.GroupList = FoldersOf;
+        _panel.ViewModel.PutInGroup = PutInGroup;
+        _panel.GroupRequested += GroupSelected;
+        _panel.UngroupRequested += UngroupSelected;
         _panel.RemoveRequested += RemoveSelected;
         _panel.DuplicateRequested += DuplicateSelected;
         _panel.NudgeRequested += NudgeSelected;
@@ -1408,7 +1465,7 @@ public sealed class DesktopWidgetService
     private void CloseBar()
     {
         PreviewRole(null);
-        Highlight(null, string.Empty);
+        Highlight([], string.Empty);
         _bar?.Close();
         _bar = null;
     }
@@ -1588,6 +1645,8 @@ public sealed class DesktopWidgetService
         _panel.ViewModel.Changed -= OnPanelEdited;
         _panel.ViewModel.PresetRemoved -= DropPreset;
         _panel.ViewModel.PropertyChanged -= OnPanelPropertyChanged;
+        _panel.GroupRequested -= GroupSelected;
+        _panel.UngroupRequested -= UngroupSelected;
         _panel.RemoveRequested -= RemoveSelected;
         _panel.DuplicateRequested -= DuplicateSelected;
         _panel.NudgeRequested -= NudgeSelected;

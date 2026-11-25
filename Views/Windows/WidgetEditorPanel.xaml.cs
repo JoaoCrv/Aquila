@@ -140,6 +140,10 @@ public partial class WidgetEditorPanel : Wpf.Ui.Controls.FluentWindow
     public event Action? UndoRequested;
     public event Action? RedoRequested;
 
+    /// <summary>Raised for Ctrl+G — the widgets chosen into a new folder — and Ctrl+Shift+G, out of theirs.</summary>
+    public event Action? GroupRequested;
+    public event Action? UngroupRequested;
+
     /// <summary>Raised for "Widgets" in the header's path: up a level — let go of the widget and show the list of
     /// them, which is the edit bar's.</summary>
     public event Action? WidgetsRequested;
@@ -193,6 +197,10 @@ public partial class WidgetEditorPanel : Wpf.Ui.Controls.FluentWindow
     private void Duplicate_Click(object sender, RoutedEventArgs e) => DuplicateRequested?.Invoke();
 
     private void Remove_Click(object sender, RoutedEventArgs e) => RemoveRequested?.Invoke();
+
+    private void Group_Click(object sender, RoutedEventArgs e) => GroupRequested?.Invoke();
+
+    private void Ungroup_Click(object sender, RoutedEventArgs e) => UngroupRequested?.Invoke();
 
     private void Close_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
 
@@ -248,7 +256,7 @@ public partial class WidgetEditorPanel : Wpf.Ui.Controls.FluentWindow
     }
 
     /// <summary>
-    /// Del, Esc, Ctrl+D and the undo keys, heard after the focused control has had them — so a text field keeps
+    /// Del, Esc, Ctrl+D, Ctrl+G and the undo keys, heard after the focused control has had them — so a text field keeps
     /// Delete and its own Ctrl+Z, and an open combo closes on Esc before the panel does. Esc steps back one level: out
     /// of the gallery, out of the preset into the widget, then out of the widget, which lets go of it.
     /// </summary>
@@ -280,6 +288,12 @@ public partial class WidgetEditorPanel : Wpf.Ui.Controls.FluentWindow
             case Key.Y when Keyboard.Modifiers == ModifierKeys.Control:
             case Key.Z when Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift):
                 RedoRequested?.Invoke();
+                break;
+            case Key.G when Keyboard.Modifiers == ModifierKeys.Control:
+                GroupRequested?.Invoke();
+                break;
+            case Key.G when Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift):
+                UngroupRequested?.Invoke();
                 break;
             default:
                 return;

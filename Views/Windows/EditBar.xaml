@@ -123,34 +123,6 @@
             <Setter Property="Margin" Value="2,0,14,0"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
-
-        <DataTemplate x:Key="WidgetRowTemplate" DataType="{x:Type vm:WidgetRow}">
-            <Border x:Name="Row" Margin="6,1" Padding="10,7" MinHeight="34" CornerRadius="4" Background="Transparent"
-                    Cursor="Hand" MouseEnter="Row_MouseEnter" MouseLeave="Row_MouseLeave"
-                    MouseLeftButtonUp="Row_Click">
-                <DockPanel>
-                    <ui:SymbolIcon x:Name="Icon" DockPanel.Dock="Left" Symbol="{Binding Icon}" FontSize="16"
-                                   Opacity="0.7" VerticalAlignment="Top" Margin="0,1,12,0"/>
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding Aside}" FontSize="12" Opacity="0.6"
-                               VerticalAlignment="Top" Margin="12,1,0,0"/>
-                    <StackPanel>
-                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding Problem}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
-                                   Foreground="{DynamicResource Aquila.Chrome.Caution}"
-                                   Visibility="{Binding HasProblem, Converter={StaticResource BoolToVisibility}}"/>
-                    </StackPanel>
-                </DockPanel>
-            </Border>
-            <DataTemplate.Triggers>
-                <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
-                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/>
-                </Trigger>
-                <DataTrigger Binding="{Binding HasProblem}" Value="True">
-                    <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource Aquila.Chrome.Caution}"/>
-                    <Setter TargetName="Icon" Property="Opacity" Value="1"/>
-                </DataTrigger>
-            </DataTemplate.Triggers>
-        </DataTemplate>
     </Window.Resources>
 
     <Grid x:Name="Root" Margin="8">
@@ -316,21 +288,86 @@
             </controls:SensorPicker>
         </Popup>
 
-        <!-- The widgets: what needs attention, then each screen's from the front to the back. -->
+        <!-- The widgets: what needs attention, then each screen's from the front to the back, folders among them. -->
         <Popup x:Name="WidgetsMenu" PlacementTarget="{Binding ElementName=WidgetsButton}" Placement="Bottom"
                VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
                Closed="Menu_Closed">
             <Border Style="{StaticResource MenuSurface}" Width="340" MaxHeight="620">
+                <Border.Resources>
+                    <!-- The rows of the Widgets menu, told apart by type: a widget, and a folder with its widgets under it. -->
+                    <DataTemplate DataType="{x:Type vm:WidgetRow}">
+                        <Border x:Name="Row" Margin="6,1" Padding="10,7" MinHeight="34" CornerRadius="4" Background="Transparent"
+                                Cursor="Hand" MouseEnter="Row_MouseEnter" MouseLeave="Row_MouseLeave"
+                                MouseLeftButtonUp="Row_Click">
+                            <DockPanel>
+                                <ui:SymbolIcon x:Name="Icon" DockPanel.Dock="Left" Symbol="{Binding Icon}" FontSize="16"
+                                               Opacity="0.7" VerticalAlignment="Top" Margin="0,1,12,0"/>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Aside}" FontSize="12" Opacity="0.6"
+                                           VerticalAlignment="Top" Margin="12,1,0,0"/>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Problem}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                               Foreground="{DynamicResource Aquila.Chrome.Caution}"
+                                               Visibility="{Binding HasProblem, Converter={StaticResource BoolToVisibility}}"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/>
+                            </Trigger>
+                            <DataTrigger Binding="{Binding HasProblem}" Value="True">
+                                <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource Aquila.Chrome.Caution}"/>
+                                <Setter TargetName="Icon" Property="Opacity" Value="1"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Inside}" Value="True">
+                                <Setter TargetName="Row" Property="Margin" Value="32,1,6,1"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+
+                    <!-- A folder: its chevron opens and shuts it in the list, the rest of the row chooses every widget in it. -->
+                    <DataTemplate DataType="{x:Type vm:FolderRow}">
+                        <Border x:Name="Row" Margin="6,1" Padding="2,5,10,5" MinHeight="34" CornerRadius="4" Background="Transparent"
+                                Cursor="Hand" MouseEnter="Row_MouseEnter" MouseLeave="Row_MouseLeave"
+                                MouseLeftButtonUp="Row_Click">
+                            <DockPanel>
+                                <Border x:Name="Chevron" DockPanel.Dock="Left" Padding="6,4" Margin="0,0,4,0" CornerRadius="4"
+                                        Background="Transparent" MouseLeftButtonUp="Folder_Toggle"
+                                        ToolTip="Show or hide its widgets">
+                                    <ui:SymbolIcon x:Name="ChevronIcon" Symbol="ChevronDown24" FontSize="12"/>
+                                </Border>
+                                <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Folder24" FontSize="16" Opacity="0.7"
+                                               VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Aside}" FontSize="12" Opacity="0.6"
+                                           VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/>
+                            </Trigger>
+                            <Trigger SourceName="Chevron" Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chevron" Property="Background" Value="{DynamicResource ControlFillColorTertiaryBrush}"/>
+                            </Trigger>
+                            <DataTrigger Binding="{Binding Open}" Value="False">
+                                <Setter TargetName="ChevronIcon" Property="Symbol" Value="ChevronRight24"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </Border.Resources>
                 <DockPanel>
                     <ui:TextBox x:Name="SearchBox" DockPanel.Dock="Top" Margin="10,4,10,6"
                                 PlaceholderText="Search widgets" Icon="{ui:SymbolIcon Search24}"
                                 Text="{Binding ViewModel.Search, UpdateSourceTrigger=PropertyChanged}"/>
                     <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource MenuHint}"
-                               Text="Hover to find it on the desktop. Click to edit it."/>
+                               Text="Hover to find it on the desktop. Click to edit it — a folder, all of it."/>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding ViewModel.Groups}">
+                        <ItemsControl ItemsSource="{Binding ViewModel.Sections}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type vm:WidgetGroup}">
+                                <DataTemplate DataType="{x:Type vm:WidgetSection}">
                                     <StackPanel>
                                         <Border x:Name="Rule" Style="{StaticResource Divider}" Margin="0,4"
                                                 Background="{DynamicResource TextFillColorPrimaryBrush}"/>
@@ -339,8 +376,7 @@
                                                        Opacity="0.6"/>
                                             <TextBlock Text="{Binding Header}" FontSize="12" Opacity="0.7"/>
                                         </DockPanel>
-                                        <ItemsControl ItemsSource="{Binding Rows}"
-                                                      ItemTemplate="{StaticResource WidgetRowTemplate}"/>
+                                        <ItemsControl ItemsSource="{Binding Rows}"/>
                                     </StackPanel>
                                     <DataTemplate.Triggers>
                                         <DataTrigger Binding="{Binding First}" Value="True">

@@ -151,13 +151,13 @@ public sealed class DesktopSurfaceService(Func<IDesktopAnchor> anchorFactory,
             window.SetEditing(editing);
     }
 
-    /// <summary>Draws one widget as pointed at — on whichever screen holds it — or none. The colours and the label
-    /// are the caller's: this layer knows neither the theme nor what the widget is called.</summary>
-    public void SetHighlighted(System.Windows.UIElement? widget, System.Windows.Media.Brush accent,
+    /// <summary>Draws widgets as pointed at — each on whichever screen holds it — or none. The colours and the label
+    /// are the caller's: this layer knows neither the theme nor what the widgets are called.</summary>
+    public void SetHighlighted(IReadOnlyCollection<System.Windows.UIElement> widgets, System.Windows.Media.Brush accent,
         System.Windows.Media.Brush onAccent, string label)
     {
         foreach (var (window, _) in _surfaces)
-            window.SetHighlighted(widget, accent, onAccent, label);
+            window.SetHighlighted(widgets, accent, onAccent, label);
     }
 
     /// <summary>

@@ -8,16 +8,24 @@ using Wpf.Ui.Controls;
 namespace Aquila.ViewModels.Windows;
 
 /// <summary>One widget in the edit bar's list. <paramref name="Aside"/> is its kind, or how many widgets cover it
-/// when any do — the one thing about a widget the desktop cannot show.</summary>
+/// when any do — the one thing about a widget the desktop cannot show. <paramref name="Inside"/> when it is listed
+/// in its folder, under it.</summary>
 public sealed record WidgetRow(DesktopWidgetDefinition Definition, string Title, string Aside, SymbolRegular Icon,
-    string? Problem, string Highlight)
+    string? Problem, string Highlight, bool Inside)
 {
     public bool HasProblem => Problem is not null;
 }
 
-/// <summary>A heading of the edit bar's list and its widgets: the ones that need attention, then one per screen.
+/// <summary>A folder in the edit bar's list, with its widgets front to back; listed under it while it is open.
 /// </summary>
-public sealed record WidgetGroup(string Header, int Count, bool First, IReadOnlyList<WidgetRow> Rows);
+public sealed record FolderRow(string Name, IReadOnlyList<DesktopWidgetDefinition> Members, bool Open)
+{
+    public string Aside => Members.Count == 1 ? "1 widget" : $"{Members.Count} widgets";
+}
+
+/// <summary>A heading of the edit bar's list and what is under it — widget and folder rows: the widgets that need
+/// attention, then one per screen. <paramref name="Count"/> counts widgets.</summary>
+public sealed record WidgetSection(string Header, int Count, bool First, IReadOnlyList<object> Rows);
 
 /// <summary>
 /// The edit bar: what is true of the whole session rather than of one widget — the widgets there are, the state
@@ -43,10 +51,10 @@ public sealed partial class EditBarViewModel(DesktopWidgetService widgets, Setti
 
     /// <summary>The list as it stands, filtered by <see cref="Search"/>; rebuilt each time the menu opens, since
     /// widgets move, change kind and get covered while it is shut.</summary>
-    public ObservableCollection<WidgetGroup> Groups { get; } = [];
+    public ObservableCollection<WidgetSection> Sections { get; } = [];
 
     [ObservableProperty] private string _search = string.Empty;
-    partial void OnSearchChanged(string value) => FillGroups();
+    partial void OnSearchChanged(string value) => FillSections();
 
     [ObservableProperty] private int _widgetCount;
     [ObservableProperty] private bool _needsAttention;
@@ -142,18 +150,23 @@ public sealed partial class EditBarViewModel(DesktopWidgetService widgets, Setti
 
     /// <summary>
     /// Fills the list: first what needs attention, then each screen's widgets from the front to the back — the
-    /// order the canvas draws them, which makes the list the way to reach a widget hidden behind another.
-    /// A widget that needs attention is listed there alone, so the screens count what can be seen.
+    /// order the canvas draws them, which makes the list the way to reach a widget hidden behind another. A folder
+    /// stands where its frontmost widget does, its widgets under it (<see cref="Folders.Listed"/>). A widget that
+    /// needs attention is listed there alone, so the screens count what can be seen.
     /// </summary>
-    public void FillGroups()
+    public void FillSections()
     {
-        Groups.Clear();
+        Sections.Clear();
         var places = widgets.Places();
         var search = Search.Trim();
 
-        var attention = places.Where(p => p.Summary.HasProblem).ToList();
+        bool Found(string text) => text.Contains(search, StringComparison.CurrentCultureIgnoreCase);
+        bool Shown(WidgetPlace place) => search.Length == 0 || Found(place.Summary.Title)
+            || Found(WidgetCatalog.For(place.Summary.Definition.Kind).Name);
+
+        var attention = places.Where(p => p.Summary.HasProblem && Shown(p)).ToList();
         if (attention.Count > 0)
-            Add("Needs attention", [.. attention.Select(p => Row(p, p.Summary.Kind, 0))]);
+            Add("Needs attention", attention.Count, [.. attention.Select(p => Row(p, p.Summary.Kind, 0, inside: false))]);
 
         foreach (var screen in places.Where(p => !p.Summary.HasProblem)
                      .GroupBy(p => p.Screen ?? "Not on a screen")
@@ -162,37 +175,79 @@ public sealed partial class EditBarViewModel(DesktopWidgetService widgets, Setti
             var onIt = screen.ToList();
             var boxes = onIt.Select(p => p.Box).ToList();
             var layers = onIt.Select(p => p.Summary.Definition.ZIndex).ToList();
+            var front = Layers.FrontToBack(layers);
 
-            Add(screen.Key, [.. Layers.FrontToBack(layers).Select(i =>
+            var rows = new List<object>();
+            var count = 0;
+            foreach (var (folder, at) in Folders.Listed([.. front.Select(i => onIt[i].Summary.Definition.Group)]))
             {
-                var behind = Layers.Behind(boxes, layers, i);
-                return Row(onIt[i], behind > 0 ? $"Behind {Plural(behind, "widget")}" : onIt[i].Summary.Kind, behind);
-            })]);
+                var members = at.Select(k => front[k]).ToList();
+                var shown = members.Where(i => Shown(onIt[i]) || (folder.Length > 0 && Found(folder))).ToList();
+                if (shown.Count == 0) continue;
+                count += shown.Count;
+
+                if (folder.Length > 0)
+                {
+                    // A search opens every folder, so what it found can be seen.
+                    var definitions = members.Select(i => onIt[i].Summary.Definition).ToList();
+                    var open = search.Length > 0 || !_shut.Contains(FolderKey(definitions[0].Page, folder));
+                    rows.Add(new FolderRow(folder, definitions, open));
+                    if (!open) continue;
+                }
+
+                rows.AddRange(shown.Select(i =>
+                {
+                    var behind = Layers.Behind(boxes, layers, i);
+                    return Row(onIt[i], behind > 0 ? $"Behind {Plural(behind, "widget")}" : onIt[i].Summary.Kind, behind,
+                        inside: folder.Length > 0);
+                }));
+            }
+            Add(screen.Key, count, rows);
         }
 
-        void Add(string header, List<WidgetRow> rows)
+        void Add(string header, int count, List<object> rows)
         {
-            var shown = rows.Where(r => search.Length == 0
-                || r.Title.Contains(search, StringComparison.CurrentCultureIgnoreCase)
-                || WidgetCatalog.For(r.Definition.Kind).Name.Contains(search, StringComparison.CurrentCultureIgnoreCase))
-                .ToList();
-            if (shown.Count > 0) Groups.Add(new WidgetGroup(header, shown.Count, Groups.Count == 0, shown));
+            if (rows.Count > 0) Sections.Add(new WidgetSection(header, count, Sections.Count == 0, rows));
         }
     }
 
-    private static WidgetRow Row(WidgetPlace place, string aside, int behind)
+    private static WidgetRow Row(WidgetPlace place, string aside, int behind, bool inside)
     {
         var summary = place.Summary;
         var highlight = behind > 0 ? $"{summary.Title} · behind {Plural(behind, "widget")}" : summary.Title;
         var icon = summary.HasProblem ? SymbolRegular.Warning24 : WidgetCatalog.For(summary.Definition.Kind).Icon;
-        return new WidgetRow(summary.Definition, summary.Title, aside, icon, summary.Problem, highlight);
+        return new WidgetRow(summary.Definition, summary.Title, aside, icon, summary.Problem, highlight, inside);
     }
 
     private static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 
-    public void Select(WidgetRow row) => widgets.Select(row.Definition);
+    /// <summary>The folders closed in the list, by page and name — for the session, as the list is.</summary>
+    private readonly HashSet<string> _shut = [];
 
-    public void Highlight(WidgetRow? row) => widgets.Highlight(row?.Definition, row?.Highlight ?? string.Empty);
+    private static string FolderKey(string page, string folder) => $"{page}\n{folder}";
+
+    public void Toggle(FolderRow folder)
+    {
+        var key = FolderKey(folder.Members[0].Page, folder.Name);
+        if (!_shut.Remove(key)) _shut.Add(key);
+        FillSections();
+    }
+
+    /// <summary>A row clicked: its widget chosen, or every widget of its folder.</summary>
+    public void Select(object row)
+    {
+        if (row is WidgetRow widget) widgets.Select(widget.Definition);
+        else if (row is FolderRow folder) widgets.SelectTogether(folder.Members);
+    }
+
+    /// <summary>A row pointed at: its widget found on the desktop, or every widget of its folder; none for null.
+    /// </summary>
+    public void Highlight(object? row)
+    {
+        if (row is WidgetRow widget) widgets.Highlight([widget.Definition], widget.Highlight);
+        else if (row is FolderRow folder) widgets.Highlight(folder.Members, $"{folder.Name} · {folder.Aside}");
+        else widgets.Highlight([], string.Empty);
+    }
 
     /// <summary>The kinds that read nothing — Text, Clock, Backdrop — made straight from a tile in the Add menu.
     /// Asked of the catalogue, so a kind added there that reads nothing arrives here too; a plate last, as it is

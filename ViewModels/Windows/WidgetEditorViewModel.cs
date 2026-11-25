@@ -1233,6 +1233,28 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
     /// <summary>The Page card is there only with another page to go to: with one, there is nothing to choose.</summary>
     public bool HasPages => Pages.Count > 1;
 
+    /// <summary>The folders of the widget's page, and putting the widgets chosen in one — the host's, like the pages.
+    /// </summary>
+    public Func<DesktopWidgetDefinition, IReadOnlyList<string>>? GroupList { get; set; }
+    public Action<string>? PutInGroup { get; set; }
+
+    [ObservableProperty] private IReadOnlyList<string> _groupNames = [];
+
+    /// <summary>The folder the widgets chosen are in — empty for none, or for several in different ones. A name picked
+    /// or typed puts them all in it: one the page has, or a new one; and with a whole folder chosen, typing renames it.
+    /// </summary>
+    [ObservableProperty] private string _groupName = string.Empty;
+
+    partial void OnGroupNameChanged(string value)
+    {
+        if (!_loaded) return;
+        PutInGroup?.Invoke(value.Trim());
+        CanUngroup = value.Trim().Length > 0;
+    }
+
+    /// <summary>Whether any widget chosen is in a folder — what the header's Ungroup has to take them out of.</summary>
+    [ObservableProperty] private bool _canUngroup;
+
     [ObservableProperty] private double _widgetWidth = 170;
     [ObservableProperty] private double _widgetHeight = 190;
 
@@ -2079,6 +2101,9 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
         SelectedPreset = worn.Count == 1 ? worn[0] : null;
         Pages = PageList?.Invoke(widgets[0]) ?? [];
         SelectedPage = Pages.FirstOrDefault(page => page.File == widgets[0].Page);
+        GroupNames = GroupList?.Invoke(widgets[0]) ?? [];
+        GroupName = widgets.Select(w => w.Group).Distinct().Count() == 1 ? widgets[0].Group : string.Empty;
+        CanUngroup = widgets.Any(w => w.Group.Length > 0);
         _manyScreen = ScreenOf?.Invoke(widgets[0]);
         ManyCount = widgets.Count;
         _loaded = true;
@@ -2153,6 +2178,9 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
         SelectedScreen = Screens.FirstOrDefault(screen => screen.Key == ScreenKeyOf?.Invoke(target));
         Pages = PageList?.Invoke(target) ?? [];
         SelectedPage = Pages.FirstOrDefault(page => page.File == target.Page);
+        GroupNames = GroupList?.Invoke(target) ?? [];
+        GroupName = target.Group;
+        CanUngroup = target.Group.Length > 0;
 
         // The form is filled from the definition itself, so "default" is defined in exactly one place. As the kind it is
         // shown as: an old chart is the Chart here, which before fell through to the first kind, the dial.
