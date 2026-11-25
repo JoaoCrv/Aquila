@@ -338,6 +338,49 @@
                 </MenuItem.Icon>
             </MenuItem>
         </ContextMenu>
+
+        <!-- A preset as a row: its primary ramp, its name, a padlock on a built-in, how many widgets wear it, and its
+             own ⋯. A click wears it — on the widget, or on every widget chosen together. -->
+        <DataTemplate x:Key="PresetRowItem">
+            <controls:MenuToggle Style="{StaticResource PresetRowStyle}"
+                                 IsChecked="{Binding IsChosen, Mode=OneWay}"
+                                 Command="{Binding DataContext.ViewModel.ChoosePresetCommand,
+                                           RelativeSource={RelativeSource AncestorType=Window}}"
+                                 CommandParameter="{Binding Preset}">
+                <DockPanel>
+                    <UniformGrid DockPanel.Dock="Left" Rows="1" Width="44" Height="10"
+                                 VerticalAlignment="Center" Margin="0,0,12,0">
+                        <Border Background="{Binding Strip.Normal}"/>
+                        <Border Background="{Binding Strip.Elevated}"/>
+                        <Border Background="{Binding Strip.Alert}"/>
+                        <Border Background="{Binding Strip.Critical}"/>
+                    </UniformGrid>
+                    <ui:Button x:Name="More" DockPanel.Dock="Right" Style="{StaticResource IconButton}"
+                               Width="28" Height="28" Margin="6,0,0,0" Visibility="Hidden"
+                               Appearance="Transparent" BorderThickness="0"
+                               Icon="{ui:SymbolIcon MoreHorizontal24}" ToolTip="More" AutomationProperties.Name="More"
+                               ContextMenu="{StaticResource PresetRowMenu}"
+                               Click="OnPresetRowMenu"/>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Worn}" FontSize="12"
+                               Opacity="0.7" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    <ui:SymbolIcon DockPanel.Dock="Right" Symbol="Checkmark24" FontSize="14"
+                                   VerticalAlignment="Center" Margin="8,0,0,0"
+                                   Visibility="{Binding IsChosen, Converter={StaticResource BoolToVisibility}}"/>
+                    <ui:SymbolIcon DockPanel.Dock="Right" Symbol="LockClosed24" FontSize="12"
+                                   Opacity="0.55" VerticalAlignment="Center" Margin="8,0,0,0"
+                                   Visibility="{Binding Preset.IsBuiltIn, Converter={StaticResource BoolToVisibility}}"/>
+                    <TextBlock Text="{Binding Preset.Name}" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+            </controls:MenuToggle>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsMouseOver,
+                             RelativeSource={RelativeSource AncestorType=controls:MenuToggle}}"
+                             Value="True">
+                    <Setter TargetName="More" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
     </Window.Resources>
 
     <!-- No Border of its own: the panel IS a window, so its background, its rounded corners and its
@@ -365,7 +408,7 @@
                          is selected, and closing it is letting go of the selection. -->
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,2,0,0">
                         <StackPanel Orientation="Horizontal"
-                                    Visibility="{Binding ViewModel.ShowsWidgetView, Converter={StaticResource BoolToVisibility}}">
+                                    Visibility="{Binding ViewModel.ShowsWidgetHeader, Converter={StaticResource BoolToVisibility}}">
                             <ui:Button Style="{StaticResource IconButton}" Margin="6,0,0,0"
                                        Icon="{ui:SymbolIcon Copy24}"
                                        ToolTip="Duplicate (Ctrl+D)" AutomationProperties.Name="Duplicate (Ctrl+D)"
@@ -398,9 +441,9 @@
                         <!-- "Widgets" goes up a level: it lets go of the widget and opens the bar's list of them.
                              In the preset view the widget's name is the way back to it, as Esc is. -->
                         <TextBlock FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis"
-                                   Visibility="{Binding ViewModel.ShowsWidgetView, Converter={StaticResource BoolToVisibility}}">
+                                   Visibility="{Binding ViewModel.ShowsWidgetHeader, Converter={StaticResource BoolToVisibility}}">
                             <Hyperlink Style="{StaticResource Crumb}" Click="OnWidgetsCrumb">Widgets</Hyperlink>
-                            <Run Text=" › "/><Run Text="{Binding ViewModel.WidgetName, Mode=OneWay}"/>
+                            <Run Text=" › "/><Run Text="{Binding ViewModel.PanelTitle, Mode=OneWay}"/>
                         </TextBlock>
                         <TextBlock FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis"
                                    Visibility="{Binding ViewModel.ShowsPresetView, Converter={StaticResource BoolToVisibility}}">
@@ -413,7 +456,7 @@
 
                         <TextBlock Text="{Binding ViewModel.PanelTitle}" FontSize="20" FontWeight="SemiBold"
                                    Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
-                                   Visibility="{Binding ViewModel.ShowsWidgetView, Converter={StaticResource BoolToVisibility}}"/>
+                                   Visibility="{Binding ViewModel.ShowsWidgetHeader, Converter={StaticResource BoolToVisibility}}"/>
                         <!-- In the preset view the title IS the name, renamed where it is read. A boxed input
                              under a picker showing the same word looked like two fields for one thing. -->
                         <TextBox x:Name="PresetNameBox" Margin="-6,0,0,0" FontSize="20" Style="{StaticResource InlineTitle}"
@@ -738,51 +781,9 @@
                         </DockPanel>
 
                         <ItemsControl ItemsSource="{Binding ViewModel.PresetRows}"
+                                      ItemTemplate="{StaticResource PresetRowItem}"
                                       KeyboardNavigation.DirectionalNavigation="Contained"
-                                      KeyboardNavigation.TabNavigation="Once">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <controls:MenuToggle Style="{StaticResource PresetRowStyle}"
-                                                         IsChecked="{Binding IsChosen, Mode=OneWay}"
-                                                         Command="{Binding DataContext.ViewModel.ChoosePresetCommand,
-                                                                   RelativeSource={RelativeSource AncestorType=Window}}"
-                                                         CommandParameter="{Binding Preset}">
-                                        <DockPanel>
-                                            <UniformGrid DockPanel.Dock="Left" Rows="1" Width="44" Height="10"
-                                                         VerticalAlignment="Center" Margin="0,0,12,0">
-                                                <Border Background="{Binding Strip.Normal}"/>
-                                                <Border Background="{Binding Strip.Elevated}"/>
-                                                <Border Background="{Binding Strip.Alert}"/>
-                                                <Border Background="{Binding Strip.Critical}"/>
-                                            </UniformGrid>
-                                            <ui:Button x:Name="More" DockPanel.Dock="Right" Style="{StaticResource IconButton}"
-                                                       Width="28" Height="28" Margin="6,0,0,0" Visibility="Hidden"
-                                                       Appearance="Transparent" BorderThickness="0"
-                                                       Icon="{ui:SymbolIcon MoreHorizontal24}" ToolTip="More" AutomationProperties.Name="More"
-                                                       ContextMenu="{StaticResource PresetRowMenu}"
-                                                       Click="OnPresetRowMenu"/>
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Worn}" FontSize="12"
-                                                       Opacity="0.7" VerticalAlignment="Center" Margin="12,0,0,0"/>
-                                            <ui:SymbolIcon DockPanel.Dock="Right" Symbol="Checkmark24" FontSize="14"
-                                                           VerticalAlignment="Center" Margin="8,0,0,0"
-                                                           Visibility="{Binding IsChosen, Converter={StaticResource BoolToVisibility}}"/>
-                                            <ui:SymbolIcon DockPanel.Dock="Right" Symbol="LockClosed24" FontSize="12"
-                                                           Opacity="0.55" VerticalAlignment="Center" Margin="8,0,0,0"
-                                                           Visibility="{Binding Preset.IsBuiltIn, Converter={StaticResource BoolToVisibility}}"/>
-                                            <TextBlock Text="{Binding Preset.Name}" VerticalAlignment="Center"
-                                                       TextTrimming="CharacterEllipsis"/>
-                                        </DockPanel>
-                                    </controls:MenuToggle>
-                                    <DataTemplate.Triggers>
-                                        <DataTrigger Binding="{Binding IsMouseOver,
-                                                     RelativeSource={RelativeSource AncestorType=controls:MenuToggle}}"
-                                                     Value="True">
-                                            <Setter TargetName="More" Property="Visibility" Value="Visible"/>
-                                        </DataTrigger>
-                                    </DataTemplate.Triggers>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                                      KeyboardNavigation.TabNavigation="Once"/>
 
                         <!-- What can be done with the preset worn: a preset of the user's is opened as it is, with
                              a square button beside it for a copy; a built-in is copied first, and the copy opened. -->
@@ -1435,6 +1436,32 @@
                 </ScrollViewer>
             </Grid>
 
+            <!-- Several widgets chosen together: what suits them all — the preset they wear and the page they are on —
+                 with Duplicate and Remove in the header and the arrows at the foot. The rest is one widget's at a time.
+                 In the same row as the other views, which it replaces while it is shown. -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Visibility="{Binding ViewModel.ShowsManyView, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Margin="2,12,6,16">
+                    <TextBlock Text="Preset" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                    <ItemsControl ItemsSource="{Binding ViewModel.PresetRows}"
+                                  ItemTemplate="{StaticResource PresetRowItem}"
+                                  KeyboardNavigation.DirectionalNavigation="Contained"
+                                  KeyboardNavigation.TabNavigation="Once"/>
+
+                    <ui:CardControl Style="{StaticResource Row}" Header="Page" Icon="{ui:SymbolIcon DocumentMultiple24}"
+                                    Margin="0,16,0,0"
+                                    Visibility="{Binding ViewModel.HasPages, Converter={StaticResource BoolToVisibility}}">
+                        <ComboBox MinWidth="200"
+                                  ItemsSource="{Binding ViewModel.Pages}"
+                                  SelectedItem="{Binding ViewModel.SelectedPage}"
+                                  DisplayMemberPath="Name"/>
+                    </ui:CardControl>
+
+                    <TextBlock FontSize="12" Opacity="0.7" TextWrapping="Wrap" Margin="0,16,0,0"
+                               Text="Size, type, readings and layer are set one widget at a time: click one to edit it alone."/>
+                </StackPanel>
+            </ScrollViewer>
+
             <!-- The same row, so the two views occupy the same space and only one is ever shown. Cheaper
                  than moving anything, and it keeps the header and the footer where they were. -->
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
@@ -1899,7 +1926,7 @@
             <!-- The keys the panel answers to, written at its foot — the only place they are. Replaced the preset
                  view's Done: the way back is the breadcrumb, and Esc, which this line names. -->
             <StackPanel Grid.Row="2"
-                        Visibility="{Binding ViewModel.HasTarget, Converter={StaticResource BoolToVisibility}}">
+                        Visibility="{Binding ViewModel.HasSelection, Converter={StaticResource BoolToVisibility}}">
                 <Border Style="{StaticResource Divider}" Margin="0,4,0,10"
                         Background="{DynamicResource TextFillColorPrimaryBrush}"/>
                 <StackPanel Orientation="Horizontal" Opacity="0.6">

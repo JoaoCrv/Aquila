@@ -30,13 +30,24 @@ internal sealed class ScreenCanvasWindow : Window
     private readonly bool _clickThrough;
 
     private bool _editing;
-    private UIElement? _dragTarget;
-    private Vector _dragGrabOffset;
     private readonly Dictionary<UIElement, Adorner> _adorners = [];
 
-    // The widget being edited, drawn with a SelectionAdorner instead of the dashed one; and what a handle drag needs
-    // to remember from the moment it began.
-    private UIElement? _selected;
+    // A press on a widget: the widgets it moves and where each stood, where the pointer went down, whether it has gone
+    // far enough to be a drag, and the widget a press without Ctrl leaves chosen alone if it is let go where it was.
+    private List<(UIElement Widget, Point From)> _dragged = [];
+    private Point _pressedAt;
+    private bool _moved;
+    private UIElement? _pressed;
+
+    // A press on an empty spot: the rectangle it draws once dragged, and whether Ctrl adds what it catches.
+    private Point? _bandFrom;
+    private bool _bandAdds;
+    private BoxAdorner? _band;
+
+    // The widgets chosen on this screen, drawn with a SelectionAdorner instead of the dashed one — the handles only on
+    // one chosen alone — and the box round several; and what a handle drag needs to remember from the moment it began.
+    private List<UIElement> _selection = [];
+    private BoxAdorner? _setBox;
     private Brush _selectionAccent = Brushes.White;
     private Brush _selectionText = Brushes.Black;
     private bool _keepShape;
@@ -66,10 +77,20 @@ internal sealed class ScreenCanvasWindow : Window
     /// actions that need to know about the OTHER screens (this window only knows its own).</summary>
     public event Action<ScreenCanvasWindow, UIElement>? WidgetRightClicked;
 
-    /// <summary>Raised when a widget is pressed in edit mode, before any drag begins. Selection and
-    /// dragging share the gesture on purpose: you reach for a widget to move it or to change it, and
-    /// making those two different gestures would mean explaining which is which.</summary>
-    public event Action<ScreenCanvasWindow, UIElement>? WidgetSelected;
+    /// <summary>Raised when a widget is pressed in edit mode, before any drag begins, with whether Ctrl was held.
+    /// Selection and dragging share the gesture on purpose: you reach for a widget to move it or to change it, and
+    /// making those two different gestures would mean explaining which is which. The owner says what is chosen
+    /// (<see cref="SetSelected"/>) before this returns, and the drag takes every widget chosen with the one pressed.
+    /// </summary>
+    public event Action<ScreenCanvasWindow, UIElement, bool>? WidgetPressed;
+
+    /// <summary>Raised when a widget pressed without Ctrl is let go where it was pressed — a click, which leaves it
+    /// chosen on its own, as a file explorer does.</summary>
+    public event Action<ScreenCanvasWindow, UIElement>? WidgetClicked;
+
+    /// <summary>Raised when a rectangle drawn from an empty spot is let go, with the widgets it touched and whether Ctrl
+    /// was held — and for a click on an empty spot, with none.</summary>
+    public event Action<ScreenCanvasWindow, IReadOnlyList<UIElement>, bool>? WidgetsBanded;
 
     /// <summary>Raised after a widget is resized with the wheel, with its new size in DIPs.</summary>
     public event Action<UIElement, double, double>? WidgetResized;
@@ -129,8 +150,22 @@ internal sealed class ScreenCanvasWindow : Window
         // it, so dragging works while the surface still never steals focus.
         if (_clickThrough) SetClickThrough(!editing);
 
+        // A canvas with no background lets a press on an empty spot through to the desktop, and while editing an empty
+        // spot is where a rectangle is drawn from.
+        _surface.Background = editing ? Catcher : null;
+
         if (editing) RefreshEditModeAdorners(); else RemoveAdorners();
         Fit();
+    }
+
+    /// <summary>All but invisible, and enough to be hit.</summary>
+    private static readonly Brush Catcher = CreateCatcher();
+
+    private static Brush CreateCatcher()
+    {
+        var brush = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
+        brush.Freeze();
+        return brush;
     }
 
     /// <summary>The whole screen while editing, so a widget can be dragged anywhere on it or sent to an empty one;
@@ -201,7 +236,10 @@ internal sealed class ScreenCanvasWindow : Window
 
     private SelectionAdorner Selection(UIElement widget)
     {
-        var adorner = new SelectionAdorner(widget, _selectionAccent, _selectionText) { ShapeKept = _keepShape };
+        var adorner = new SelectionAdorner(widget, _selectionAccent, _selectionText, alone: _selection.Count == 1)
+        {
+            ShapeKept = _keepShape,
+        };
         adorner.ResizeStarted += _ => OnResizeStarted();
         adorner.Resizing += corner => OnResizing(adorner, corner);
         adorner.ResizeCompleted += _ => adorner.ShapeKept = _keepShape;
@@ -209,23 +247,54 @@ internal sealed class ScreenCanvasWindow : Window
     }
 
     /// <summary>
-    /// Draws one widget of this screen as the one being edited, or none. The colours, and whether the editor's lock
-    /// keeps its shape, come from the caller: this window knows neither the theme nor the editor.
+    /// Draws the widgets of this screen being edited — those of <paramref name="widgets"/> it holds — or none. The
+    /// colours, and whether the editor's lock keeps the shape, come from the caller: this window knows neither the
+    /// theme nor the editor.
     /// </summary>
-    public void SetSelected(UIElement? widget, Brush accent, Brush onAccent, bool keepShape)
+    public void SetSelected(IReadOnlyCollection<UIElement> widgets, Brush accent, Brush onAccent, bool keepShape)
     {
-        _selected = widget is not null && Surface.Children.Contains(widget) ? widget : null;
+        _selection = [.. widgets.Where(Surface.Children.Contains)];
         _selectionAccent = accent;
         _selectionText = onAccent;
         _keepShape = keepShape;
 
-        // Made again rather than kept, so it wears the accent in force now — the theme may have changed since.
+        // Made again rather than kept, so they wear the accent in force now — the theme may have changed since — and
+        // the handles go to a widget chosen alone and to no other.
+        var layer = AdornerLayer.GetAdornerLayer(Surface);
         foreach (var (adorned, adorner) in _adorners.Where(pair => pair.Value is SelectionAdorner).ToList())
         {
-            AdornerLayer.GetAdornerLayer(Surface)?.Remove(adorner);
+            layer?.Remove(adorner);
             _adorners.Remove(adorned);
         }
+        if (_setBox is not null) layer?.Remove(_setBox);
+        _setBox = null;
+
         RefreshEditModeAdorners();
+    }
+
+    /// <summary>The dashed box round several widgets chosen together, following them as they move; none round one.
+    /// </summary>
+    private void ShowSetBox()
+    {
+        var layer = AdornerLayer.GetAdornerLayer(Surface);
+        if (layer is null) return;
+
+        if (!_editing || _selection.Count < 2)
+        {
+            if (_setBox is not null) layer.Remove(_setBox);
+            _setBox = null;
+            return;
+        }
+
+        if (_setBox is null)
+        {
+            _setBox = new BoxAdorner(Surface, _selectionAccent, filled: false);
+            layer.Add(_setBox);
+        }
+
+        var all = _selection.Select(BoxOf).Aggregate(Rect.Union);
+        all.Inflate(10, 10);
+        _setBox.Box = all;
     }
 
     /// <summary>Draws one widget of this screen as pointed at, or none — see <see cref="HighlightAdorner"/>.</summary>
@@ -242,7 +311,7 @@ internal sealed class ScreenCanvasWindow : Window
 
     private void OnResizeStarted()
     {
-        if (_selected is not FrameworkElement widget) return;
+        if (_selection is not [FrameworkElement widget]) return;
 
         _resizeFrom = new Rect(GetLeft(widget), GetTop(widget), widget.ActualWidth, widget.ActualHeight);
         _resizePointer = Mouse.GetPosition(Surface);
@@ -260,7 +329,7 @@ internal sealed class ScreenCanvasWindow : Window
     /// </summary>
     private void OnResizing(SelectionAdorner adorner, Corner corner)
     {
-        if (_selected is not FrameworkElement widget) return;
+        if (_selection is not [FrameworkElement widget]) return;
 
         var keepShape = _keepShape || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
         adorner.ShapeKept = keepShape;
@@ -278,16 +347,23 @@ internal sealed class ScreenCanvasWindow : Window
         WidgetResized?.Invoke(widget, to.Width, to.Height);
     }
 
-    /// <summary>Moves a widget by the arrow keys, held on its screen as a drag is.</summary>
-    public void Nudge(UIElement widget, double dx, double dy)
+    /// <summary>Moves widgets of this screen by the arrow keys, as one, held on the screen as a drag holds them. By
+    /// nothing, it only holds them there — widgets just placed, at an edge.</summary>
+    public void Nudge(IReadOnlyList<UIElement> widgets, double dx, double dy)
     {
-        var at = EditGeometry.Nudge(new Rect(new Point(GetLeft(widget), GetTop(widget)), SizeOf(widget)),
-            new Vector(dx, dy), _screen.Size);
-
-        Canvas.SetLeft(widget, at.X);
-        Canvas.SetTop(widget, at.Y);
-        WidgetMoved?.Invoke(widget, at.X, at.Y);
+        var by = EditGeometry.MoveAll([.. widgets.Select(BoxOf)], new Vector(dx, dy), _screen.Size);
+        foreach (var widget in widgets)
+        {
+            var at = new Point(GetLeft(widget) + by.X, GetTop(widget) + by.Y);
+            Canvas.SetLeft(widget, at.X);
+            Canvas.SetTop(widget, at.Y);
+            WidgetMoved?.Invoke(widget, at.X, at.Y);
+        }
+        ShowSetBox();
     }
+
+    /// <summary>Where a widget stands on the canvas, and its size.</summary>
+    private static Rect BoxOf(UIElement widget) => new(new Point(GetLeft(widget), GetTop(widget)), SizeOf(widget));
 
     /// <summary>The size a widget asked for, else the size it was given: one just built has not been laid out, and
     /// its RenderSize is still nothing.</summary>
@@ -305,45 +381,115 @@ internal sealed class ScreenCanvasWindow : Window
 
         if (_highlight is not null) layer?.Remove(_highlight);
         _highlight = null;
+
+        if (_setBox is not null) layer?.Remove(_setBox);
+        _setBox = null;
+        if (_band is not null) layer?.Remove(_band);
+        _band = null;
+        _bandFrom = null;
     }
 
+    /// <summary>
+    /// A press: on a widget, the owner hears it first and says what is chosen, and the drag then takes every widget
+    /// chosen with this one, or this one alone; on an empty spot, a rectangle to choose with, once the pointer has gone
+    /// some way — and let go where it was pressed, a rectangle that caught nothing.
+    /// </summary>
     private void OnSurfaceMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (!_editing) return;
 
+        var toggle = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
         var child = FindWidgetUnder(e.OriginalSource as DependencyObject);
-        if (child is null) return;
 
-        WidgetSelected?.Invoke(this, child);
+        if (child is null)
+        {
+            _bandFrom = e.GetPosition(Surface);
+            _bandAdds = toggle;
+        }
+        else
+        {
+            WidgetPressed?.Invoke(this, child, toggle);
 
-        _dragTarget = child;
-        var pointer = e.GetPosition(Surface);
-        _dragGrabOffset = pointer - new Point(GetLeft(child), GetTop(child));
+            // A press with Ctrl that let go of the widget moves nothing.
+            IReadOnlyList<UIElement> moving = _selection.Contains(child) ? _selection : toggle ? [] : [child];
+            _dragged = [.. moving.Select(widget => (widget, new Point(GetLeft(widget), GetTop(widget))))];
+            _pressed = toggle ? null : child;
+        }
+
+        _pressedAt = e.GetPosition(Surface);
+        _moved = false;
         Surface.CaptureMouse();
         e.Handled = true;
     }
 
+    /// <summary>Nothing moves until the pointer has gone as far as Windows calls a drag, so a click never shifts a
+    /// widget a pixel. Then every widget pressed takes the same step, held on the screen as one — a canvas is exactly
+    /// one monitor, so letting them past the edge would just hide them.</summary>
     private void OnSurfaceMouseMove(object sender, MouseEventArgs e)
     {
-        if (_dragTarget is null) return;
+        if (_bandFrom is null && _dragged.Count == 0) return;
 
         var pointer = e.GetPosition(Surface);
-        var position = pointer - _dragGrabOffset;
+        _moved |= Math.Abs(pointer.X - _pressedAt.X) >= SystemParameters.MinimumHorizontalDragDistance
+                  || Math.Abs(pointer.Y - _pressedAt.Y) >= SystemParameters.MinimumVerticalDragDistance;
+        if (!_moved) return;
 
-        // Keep the widget on its own screen — a canvas is exactly one monitor, so letting it be dragged
-        // past the edge would just hide it.
-        var at = EditGeometry.ClampPosition(position, _dragTarget.RenderSize, _screen.Size);
-        Canvas.SetLeft(_dragTarget, at.X);
-        Canvas.SetTop(_dragTarget, at.Y);
+        if (_bandFrom is { } corner)
+        {
+            if (_band is null && AdornerLayer.GetAdornerLayer(Surface) is { } layer)
+            {
+                _band = new BoxAdorner(Surface, _selectionAccent, filled: true);
+                layer.Add(_band);
+            }
+            if (_band is not null) _band.Box = new Rect(corner, pointer);
+            return;
+        }
+
+        var by = EditGeometry.MoveAll([.. _dragged.Select(d => new Rect(d.From, SizeOf(d.Widget)))],
+            pointer - _pressedAt, _screen.Size);
+        foreach (var (widget, from) in _dragged)
+        {
+            Canvas.SetLeft(widget, from.X + by.X);
+            Canvas.SetTop(widget, from.Y + by.Y);
+        }
+        ShowSetBox();
     }
 
     private void OnSurfaceMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (_dragTarget is null) return;
+        // Every press in edit mode takes the mouse, a Ctrl press that let go of its widget included; a handle's drag
+        // takes it to the handle, and is not this.
+        if (!Surface.IsMouseCaptured) return;
 
+        var (dragged, pressed, moved, band, onEmpty) = (_dragged, _pressed, _moved, _band, _bandFrom is not null);
+        var adds = _bandAdds;
+        _dragged = [];
+        _pressed = null;
+        _bandFrom = null;
+        _band = null;
         Surface.ReleaseMouseCapture();
-        WidgetMoved?.Invoke(_dragTarget, GetLeft(_dragTarget), GetTop(_dragTarget));
-        _dragTarget = null;
+
+        if (band is not null)
+        {
+            AdornerLayer.GetAdornerLayer(Surface)?.Remove(band);
+            var widgets = Surface.Children.Cast<UIElement>().Where(w => w.Visibility == Visibility.Visible).ToList();
+            var caught = EditGeometry.Touching([.. widgets.Select(BoxOf)], band.Box);
+            WidgetsBanded?.Invoke(this, [.. caught.Select(i => widgets[i])], adds);
+            return;
+        }
+
+        // A click on an empty spot is a rectangle that caught nothing.
+        if (onEmpty)
+        {
+            WidgetsBanded?.Invoke(this, [], adds);
+            return;
+        }
+
+        foreach (var (widget, from) in dragged)
+            if (GetLeft(widget) != from.X || GetTop(widget) != from.Y)
+                WidgetMoved?.Invoke(widget, GetLeft(widget), GetTop(widget));
+
+        if (!moved && pressed is not null) WidgetClicked?.Invoke(this, pressed);
     }
 
     private void OnSurfaceMouseRightButtonUp(object sender, MouseButtonEventArgs e)
@@ -406,7 +552,7 @@ internal sealed class ScreenCanvasWindow : Window
     public void ReleaseWidget(UIElement widget)
     {
         Surface.Children.Remove(widget);
-        if (widget == _selected) _selected = null;
+        _selection.Remove(widget);
         RefreshEditModeAdorners();
     }
 
@@ -424,7 +570,7 @@ internal sealed class ScreenCanvasWindow : Window
 
         foreach (var (widget, adorner) in _adorners.ToList())
         {
-            if (Surface.Children.Contains(widget) && adorner is SelectionAdorner == (widget == _selected))
+            if (Surface.Children.Contains(widget) && adorner is SelectionAdorner == _selection.Contains(widget))
             {
                 adorner.InvalidateMeasure();
                 continue;
@@ -436,10 +582,12 @@ internal sealed class ScreenCanvasWindow : Window
         foreach (UIElement widget in Surface.Children)
         {
             if (_adorners.ContainsKey(widget)) continue;
-            Adorner adorner = widget == _selected ? Selection(widget) : new EditModeAdorner(widget);
+            Adorner adorner = _selection.Contains(widget) ? Selection(widget) : new EditModeAdorner(widget);
             layer.Add(adorner);
             _adorners[widget] = adorner;
         }
+
+        ShowSetBox();
     }
 
     /// <summary>Walks up from whatever was hit to the direct child of the canvas — the widget as a whole,

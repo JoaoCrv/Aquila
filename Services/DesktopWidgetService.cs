@@ -40,8 +40,13 @@ public sealed class DesktopWidgetService
     /// widgets without dismissing anything.</summary>
     private Views.Windows.WidgetEditorPanel? _panel;
 
-    /// <summary>The widget being edited, if any — see <see cref="Select"/>.</summary>
-    private DesktopWidgetDefinition? _selected;
+    /// <summary>The widgets being edited, in the order they were chosen — none, one, or several on one screen's page
+    /// on show (see <see cref="SetSelection"/>).</summary>
+    private readonly List<DesktopWidgetDefinition> _selection = [];
+
+    /// <summary>The widget being edited when it is the only one: what the panel's tabs, the handles and the menu's
+    /// layer steps are about.</summary>
+    private DesktopWidgetDefinition? Single => _selection.Count == 1 ? _selection[0] : null;
 
     /// <summary>The edit bar, alive exactly as long as the session: the way to add a widget, find one, preview the
     /// desktop in a state, and leave. Here and not in the surface layer, which may not know what any of that is.
@@ -109,7 +114,9 @@ public sealed class DesktopWidgetService
 
         // Selecting on the desktop is what fills the panel. The surface reports that a widget was reached
         // for; deciding that this means "edit this one" is a domain concept and belongs here.
-        _surfaces.WidgetSelected += OnWidgetSelected;
+        _surfaces.WidgetPressed += OnWidgetPressed;
+        _surfaces.WidgetClicked += OnWidgetClicked;
+        _surfaces.WidgetsBanded += OnWidgetsBanded;
     }
 
     /// <summary>Starter layout for a machine with no widgets yet — sensor lookups rather than fixed
@@ -288,6 +295,14 @@ public sealed class DesktopWidgetService
     /// </summary>
     private void Arrive(DesktopWidgetDefinition definition, DesktopSurfaceService.Surface surface)
     {
+        var page = PageShownOn(surface);
+        definition.Page = page.File;
+        definition.Surface = page.Surface;
+    }
+
+    /// <summary>The page a screen shows — a Default page, shown at once, on a screen showing nothing.</summary>
+    private WidgetPage PageShownOn(DesktopSurfaceService.Surface surface)
+    {
         var page = _pages.Find(p => _shown.TryGetValue(p.File, out var on) && on.Key == surface.Key);
         if (page is null)
         {
@@ -295,9 +310,7 @@ public sealed class DesktopWidgetService
             _pages.Add(page);
             _shown[page.File] = surface;
         }
-
-        definition.Page = page.File;
-        definition.Surface = page.Surface;
+        return page;
     }
 
     /// <summary>A page not yet in the list, with a file name nothing else has — on disk, or among the pages, deleted
@@ -373,7 +386,7 @@ public sealed class DesktopWidgetService
         _settings.Save();
         Populate();
 
-        if (_selected is not null && !_shown.ContainsKey(_selected.Page)) Select(null);
+        KeepSelection();
         RefreshBarSoon();
     }
 
@@ -458,25 +471,33 @@ public sealed class DesktopWidgetService
         Step();
         Populate();
 
-        if (_selected is not null && !_widgets.Contains(_selected)) Select(null);
+        KeepSelection();
         RefreshBarSoon();
     }
 
     /// <summary>Moves a widget to another page — of its screen, from the panel's Page card, or of another, from the
     /// desktop menu's "Send to". On a page that is not on show it leaves the desktop, and the selection with it.</summary>
-    public void MoveToPage(DesktopWidgetDefinition definition, string file)
+    public void MoveToPage(DesktopWidgetDefinition definition, string file) => MoveToPage([definition], file);
+
+    /// <summary>Widgets moved to a page together — one step — held on its screen as one, so the distances between them
+    /// survive a smaller screen.</summary>
+    private void MoveToPage(IReadOnlyList<DesktopWidgetDefinition> widgets, string file)
     {
         var page = _pages.Find(p => p.File == file);
-        if (page is null || definition.Page == file) return;
+        var moving = widgets.Where(w => w.Page != file).ToList();
+        if (page is null || moving.Count == 0) return;
 
-        definition.Page = page.File;
-        definition.Surface = page.Surface;
+        foreach (var definition in moving)
+        {
+            definition.Page = page.File;
+            definition.Surface = page.Surface;
+        }
         SaveUnlessEditing();
         Step();
 
-        RefreshWidget(definition);
-        if (ElementOf(definition) is { } element) _surfaces.Nudge(element, 0, 0);   // held on its new screen
-        else if (definition == _selected) Select(null);
+        foreach (var definition in moving) RefreshWidget(definition);
+        _surfaces.Nudge([.. moving.Select(ElementOf).OfType<UIElement>()], 0, 0);
+        KeepSelection(reload: true);
     }
 
     // --- Pages turning (docs/paginas-passo-1, phase 4) ---
@@ -733,6 +754,7 @@ public sealed class DesktopWidgetService
         SaveUnlessEditing();
         Step();
         Repopulate();
+        KeepSelection();
     }
 
     /// <summary>Rebuilds every widget. Simpler and far less error-prone than patching one element in
@@ -743,26 +765,38 @@ public sealed class DesktopWidgetService
     {
         if (!_byElement.TryGetValue(element, out var definition)) return;
 
+        // On one of several chosen together, the menu is about them all, as the keys are — but the layer, which is
+        // asked of one widget at a time.
+        var several = _selection.Count > 1 && _selection.Contains(definition);
+        IReadOnlyList<DesktopWidgetDefinition> moving = several ? [.. _selection] : [definition];
+
         var menu = new ContextMenu();
 
         var edit = new MenuItem { Header = "Edit widget…" };
         edit.Click += (_, _) => EditWidget(definition);
         menu.Items.Add(edit);
 
-        var remove = new MenuItem { Header = "Remove widget" };
-        remove.Click += (_, _) => Remove(definition);
+        var remove = new MenuItem { Header = several ? $"Remove {moving.Count} widgets" : "Remove widget" };
+        remove.Click += (_, _) =>
+        {
+            if (several) RemoveSelected();
+            else Remove(definition);
+        };
         menu.Items.Add(remove);
 
         // The panel's two layer buttons, by the same rule, so a widget can be brought out from under another
         // without opening anything.
-        var layer = LayerOf(definition);
-        menu.Items.Add(new Separator());
-        var forward = new MenuItem { Header = "Bring forward", IsEnabled = layer.Behind > 0 };
-        forward.Click += (_, _) => ApplyLayer(definition, Restack(definition, forward: true));
-        menu.Items.Add(forward);
-        var backward = new MenuItem { Header = "Send backward", IsEnabled = layer.InFrontOf > 0 };
-        backward.Click += (_, _) => ApplyLayer(definition, Restack(definition, forward: false));
-        menu.Items.Add(backward);
+        if (!several)
+        {
+            var layer = LayerOf(definition);
+            menu.Items.Add(new Separator());
+            var forward = new MenuItem { Header = "Bring forward", IsEnabled = layer.Behind > 0 };
+            forward.Click += (_, _) => ApplyLayer(definition, Restack(definition, forward: true));
+            menu.Items.Add(forward);
+            var backward = new MenuItem { Header = "Send backward", IsEnabled = layer.InFrontOf > 0 };
+            backward.Click += (_, _) => ApplyLayer(definition, Restack(definition, forward: false));
+            menu.Items.Add(backward);
+        }
 
         // The other pages of its own screen; another screen's are under its "Send to".
         var mine = PagesOn(surface.Key).Where(p => p.File != definition.Page).ToList();
@@ -773,7 +807,7 @@ public sealed class DesktopWidgetService
             foreach (var page in mine)
             {
                 var choice = new MenuItem { Header = page.Name };
-                choice.Click += (_, _) => MoveToPage(definition, page.File);
+                choice.Click += (_, _) => MoveToPage(moving, page.File);
                 move.Items.Add(choice);
             }
             menu.Items.Add(move);
@@ -791,18 +825,23 @@ public sealed class DesktopWidgetService
                 item.MouseEnter += (_, _) => _surfaces.ShowScreenIdentify(target);
                 item.MouseLeave += (_, _) => _surfaces.HideScreenIdentify();
 
-                // With one page or none there is nothing to choose: it joins what that screen shows. With more, the
-                // screen opens onto its pages, the one on show first named as such.
+                // With one page or none there is nothing to choose: it joins what that screen shows — several as one
+                // step, held there together. With more, the screen opens onto its pages, the one on show first named
+                // as such.
                 var pages = PagesOn(target.Key);
                 if (pages.Count < 2)
-                    item.Click += (_, _) => _surfaces.SendWidgetToScreen(element, target);
+                    item.Click += (_, _) =>
+                    {
+                        if (several) MoveToPage(moving, PageShownOn(target).File);
+                        else _surfaces.SendWidgetToScreen(element, target);
+                    };
                 else
                 {
                     var shown = ShownOn(target.Key);
                     foreach (var page in pages)
                     {
                         var choice = new MenuItem { Header = page.File == shown ? $"{page.Name} (on show)" : page.Name };
-                        choice.Click += (_, _) => MoveToPage(definition, page.File);
+                        choice.Click += (_, _) => MoveToPage(moving, page.File);
                         item.Items.Add(choice);
                     }
                 }
@@ -823,18 +862,23 @@ public sealed class DesktopWidgetService
         Select(definition);
     }
 
+    /// <summary>One widget chosen on its own, or none.</summary>
+    public void Select(DesktopWidgetDefinition? definition) => SetSelection(definition is null ? [] : [definition]);
+
     /// <summary>
-    /// The widget being edited, or none: drawn as selected on the desktop, and shown in the panel, which exists on
-    /// screen only while there is one. Kept as the definition, never the element — a rebuild (a change of kind, a
-    /// monitor plugged in) makes a new element for the same widget, and the selection has to survive it.
+    /// The widgets being edited: drawn as selected on the desktop, and shown in the panel, which exists on screen only
+    /// while there are any — one in its three tabs, several in a view of what suits them all. Kept as definitions,
+    /// never elements — a rebuild (a change of kind, a monitor plugged in) makes a new element for the same widget, and
+    /// the selection has to survive it. Several are always on one screen's page on show: the callers see to it.
     /// </summary>
-    public void Select(DesktopWidgetDefinition? definition)
+    private void SetSelection(IReadOnlyList<DesktopWidgetDefinition> widgets)
     {
-        _selected = definition;
+        _selection.Clear();
+        _selection.AddRange(widgets.Distinct());
         ShowSelection();
 
-        // The bar's tabs follow the widget: they are its screen's pages.
-        if (definition is not null && ScreenKeyOf(definition) is { } screen && screen != _editedScreen)
+        // The bar's tabs follow the widgets: they are their screen's pages.
+        if (_selection.Count > 0 && ScreenKeyOf(_selection[0]) is { } screen && screen != _editedScreen)
         {
             _editedScreen = screen;
             RefreshBarSoon();
@@ -843,15 +887,20 @@ public sealed class DesktopWidgetService
         if (_panel is null) return;
 
         // A preview stays as it was: it is the edit bar's, and paints the whole desktop, not the widget let go of.
-        if (definition is null)
+        if (_selection.Count == 0)
         {
+            // The keys go to the bar before the panel goes, or they go to no window of ours and Ctrl+Z after a Del
+            // reaches whatever was behind.
+            _bar?.Activate();
             _panel.Edit(null);
             _panel.Hide();
             _bar?.KeepClearOf(Rect.Empty);
             return;
         }
 
-        _panel.Edit(definition);
+        if (Single is { } single) _panel.Edit(single);
+        else _panel.EditMany(_selection);
+
         PlacePanel();
         if (!_panel.IsVisible) _panel.Show();
         _panel.TakeKeys();
@@ -860,14 +909,28 @@ public sealed class DesktopWidgetService
         _bar?.ViewModel.TipSeen();
     }
 
-    /// <summary>Draws the selection around whatever element the selected widget is drawn by now. Asked again after
+    /// <summary>The selection once widgets may have gone or left the desktop — deleted, undone, sent to a page not on
+    /// show: what is still on show stays chosen. Shown again in the panel when asked, for widgets gone to another
+    /// screen, whose name the panel says.</summary>
+    private void KeepSelection(bool reload = false)
+    {
+        var kept = _selection.Where(w => _widgets?.Contains(w) == true && _shown.ContainsKey(w.Page)).ToList();
+        if (reload || kept.Count != _selection.Count) SetSelection(kept);
+    }
+
+    /// <summary>Whether a widget can be chosen with those chosen already: on the same screen, which shows one page.
+    /// </summary>
+    private bool JoinsSelection(DesktopWidgetDefinition definition) =>
+        _selection.Count == 0 || ScreenKeyOf(_selection[0]) == ScreenKeyOf(definition);
+
+    /// <summary>Draws the selection around whatever elements the selected widgets are drawn by now. Asked again after
     /// every rebuild, since a rebuild makes a new element for the same definition.</summary>
     private void ShowSelection()
     {
         var (accent, onAccent) = AccentColours();
         var keepShape = _panel?.ViewModel.KeepsProportions == true;
 
-        _surfaces.SetSelected(ElementOf(_selected), accent, onAccent, keepShape);
+        _surfaces.SetSelected([.. _selection.Select(ElementOf).OfType<UIElement>()], accent, onAccent, keepShape);
     }
 
     /// <summary>The accent the desktop's outlines are drawn in, and the text that reads on it — the theme's, read
@@ -987,31 +1050,63 @@ public sealed class DesktopWidgetService
     private UIElement? ElementOf(DesktopWidgetDefinition? definition) =>
         definition is null ? null : _byElement.FirstOrDefault(pair => pair.Value == definition).Key;
 
-    private void NudgeSelected(double dx, double dy)
-    {
-        if (ElementOf(_selected) is { } element) _surfaces.Nudge(element, dx, dy);
-    }
+    private void NudgeSelected(double dx, double dy) =>
+        _surfaces.Nudge([.. _selection.Select(ElementOf).OfType<UIElement>()], dx, dy);
 
     /// <summary>
-    /// A copy of the selected widget, a little down and to the right, and selected in its place. Put right after
-    /// the original in the list, so it draws over it, as a copy laid on top should; held on its screen the way a
-    /// nudge is, since sixteen DIPs can take a widget at the edge past it.
+    /// A copy of each selected widget, a little down and to the right, and the copies selected in their place. Each
+    /// put right after its original in the list, so it draws over it, as a copy laid on top should; held on their
+    /// screen as one, the way a nudge holds them, since sixteen DIPs can take a widget at the edge past it — and so the
+    /// copies keep the distances the originals had.
     /// </summary>
     private void DuplicateSelected()
     {
-        if (_selected is null || _widgets is null) return;
+        if (_selection.Count == 0 || _widgets is null) return;
 
-        var copy = _selected.Clone();
-        copy.X += 16;
-        copy.Y += 16;
-        _widgets.Insert(_widgets.IndexOf(_selected) + 1, copy);
+        var copies = new List<DesktopWidgetDefinition>();
+        foreach (var original in _widgets.Where(_selection.Contains).ToList())
+        {
+            var copy = original.Clone();
+            copy.X += 16;
+            copy.Y += 16;
+            _widgets.Insert(_widgets.IndexOf(original) + 1, copy);
+            copies.Add(copy);
+        }
         SaveUnlessEditing();
 
-        RefreshWidget(copy);
-        if (ElementOf(copy) is { } element) _surfaces.Nudge(element, 0, 0);
+        foreach (var copy in copies) RefreshWidget(copy);
+        _surfaces.Nudge([.. copies.Select(ElementOf).OfType<UIElement>()], 0, 0);
         Step();
-        Select(copy);
+        SetSelection(copies);
     }
+
+    /// <summary>Del, or the panel's Remove: every widget selected, as one step. Discard and undo bring them back.
+    /// </summary>
+    private void RemoveSelected()
+    {
+        if (_selection.Count == 0 || _widgets is null) return;
+
+        var gone = _selection.ToList();
+        Select(null);
+        _widgets.RemoveAll(gone.Contains);
+        SaveUnlessEditing();
+        Step();
+        Repopulate();
+    }
+
+    /// <summary>One preset worn by every widget selected, from the panel's view of several — one step.</summary>
+    private void WearBySelected(Preset preset)
+    {
+        foreach (var definition in _selection)
+        {
+            definition.Preset = preset.Id;
+            RestyleWidget(definition);
+        }
+        SaveUnlessEditing();
+        Step();
+    }
+
+    private void MoveSelectedToPage(string file) => MoveToPage(_selection.ToList(), file);
 
     /// <summary>
     /// Opens the properties panel for edit mode.
@@ -1070,7 +1165,9 @@ public sealed class DesktopWidgetService
         _panel.ViewModel.MoveToPage = MoveToPage;
         _panel.ViewModel.LayerOf = LayerOf;
         _panel.ViewModel.Restack = Restack;
-        _panel.RemoveRequested += RemoveFromPanel;
+        _panel.ViewModel.WearByAll = WearBySelected;
+        _panel.ViewModel.MoveAllToPage = MoveSelectedToPage;
+        _panel.RemoveRequested += RemoveSelected;
         _panel.DuplicateRequested += DuplicateSelected;
         _panel.NudgeRequested += NudgeSelected;
         _panel.CloseRequested += Deselect;
@@ -1106,13 +1203,11 @@ public sealed class DesktopWidgetService
                 is { } screen)
             saved = (new Point(settings.EditorPanelLeft, settings.EditorPanelTop), _panel.ToDips(screen.WorkingArea));
 
-        // The widget's box counts only on the primary screen, the one a docked panel stands on. Canvas coordinates
+        // The widgets' box counts only on the primary screen, the one a docked panel stands on. Canvas coordinates
         // are DIPs from the screen's top-left, and the primary screen's top-left is the desktop's origin.
-        var element = ElementOf(_selected);
-        var onPrimary = element is not null && _surfaces.Surfaces
-            .Any(s => s.Canvas.Children.Contains(element) && s.Key == ScreenIdentity.KeyFor(primary));
-        Rect? widget = onPrimary && _selected is { } definition
-            ? new Rect(definition.X, definition.Y, definition.Width, definition.Height)
+        var onPrimary = _selection.Count > 0 && ScreenKeyOf(_selection[0]) == ScreenIdentity.KeyFor(primary);
+        Rect? widget = onPrimary
+            ? _selection.Select(w => new Rect(w.X, w.Y, w.Width, w.Height)).Aggregate(Rect.Union)
             : null;
 
         var place = EditMode.PanelPlacement.Choose(_panel.ToDips(primary.WorkingArea), widget, saved, _panel.Width);
@@ -1287,15 +1382,10 @@ public sealed class DesktopWidgetService
             }
         }
 
-        // The panel reads the widget again — its preset is a new object now — and stays in the view it was in.
-        if (_selected is not null && !_widgets.Contains(_selected)) Select(null);
-        else if (_panel is not null && _selected is not null)
-        {
-            var inPreset = _panel.ViewModel.EditingPreset;
-            _panel.Edit(_selected);
-            if (inPreset) _panel.ViewModel.EditPresetCommand.Execute(null);
-            ShowSelection();
-        }
+        // The panel reads the widgets again — their presets are new objects now — and stays in the view it was in.
+        var inPreset = _panel?.ViewModel.EditingPreset == true;
+        SetSelection([.. _selection.Where(w => _widgets.Contains(w) && _shown.ContainsKey(w.Page))]);
+        if (inPreset && Single is not null) _panel?.ViewModel.EditPresetCommand.Execute(null);
     }
 
     private static bool SeriesDiffer(DesktopWidgetDefinition a, DesktopWidgetDefinition b) =>
@@ -1498,7 +1588,7 @@ public sealed class DesktopWidgetService
         _panel.ViewModel.Changed -= OnPanelEdited;
         _panel.ViewModel.PresetRemoved -= DropPreset;
         _panel.ViewModel.PropertyChanged -= OnPanelPropertyChanged;
-        _panel.RemoveRequested -= RemoveFromPanel;
+        _panel.RemoveRequested -= RemoveSelected;
         _panel.DuplicateRequested -= DuplicateSelected;
         _panel.NudgeRequested -= NudgeSelected;
         _panel.CloseRequested -= Deselect;
@@ -1509,7 +1599,7 @@ public sealed class DesktopWidgetService
         _panel.RedoRequested -= Redo;
 
         // The next session starts with nothing selected; the outline goes with edit mode itself.
-        _selected = null;
+        _selection.Clear();
 
         // Cleared before closing: the panel is closed, not hidden, and a view model still pointing at a
         // definition would keep it alive along with every sensor subscription behind it.
@@ -1677,11 +1767,50 @@ public sealed class DesktopWidgetService
         foreach (var definition in _byElement.Values.ToList()) RestyleWidget(definition);
     }
 
-    /// <summary>Reaching for a widget on the desktop selects it. An element with no definition behind it is one a
-    /// rebuild has already replaced, and is ignored: the selection stays on what is really there.</summary>
-    private void OnWidgetSelected(UIElement element)
+    /// <summary>
+    /// Reaching for a widget on the desktop selects it — alone, unless it is chosen already, so that a press on one of
+    /// several drags them all. With Ctrl it joins those chosen, or leaves them; one on another screen starts again,
+    /// since a selection lives on one screen. An element with no definition behind it is one a rebuild has already
+    /// replaced, and is ignored: the selection stays on what is really there.
+    /// </summary>
+    private void OnWidgetPressed(UIElement element, bool toggle)
     {
-        if (_panel is not null && _byElement.TryGetValue(element, out var definition)) Select(definition);
+        if (_panel is null || !_byElement.TryGetValue(element, out var definition)) return;
+
+        if (!toggle)
+        {
+            if (!_selection.Contains(definition)) Select(definition);
+        }
+        else if (_selection.Contains(definition)) SetSelection([.. _selection.Where(w => w != definition)]);
+        else SetSelection(JoinsSelection(definition) ? [.. _selection, definition] : [definition]);
+
+        // A press on a widget already chosen changes nothing, and still gives the panel the keys back — Ctrl+Z after
+        // a drag must not reach whatever window was used last.
+        if (_selection.Count > 0) _panel.TakeKeys();
+    }
+
+    /// <summary>One of several chosen, clicked and let go without moving: it alone, as a file explorer does.</summary>
+    private void OnWidgetClicked(UIElement element)
+    {
+        if (_selection.Count > 1 && _byElement.TryGetValue(element, out var definition) && _selection.Contains(definition))
+            Select(definition);
+    }
+
+    /// <summary>A rectangle drawn on one screen chooses what it touched, or adds it with Ctrl to those chosen there. A
+    /// click on an empty spot is a rectangle that touched nothing, and lets go of them all, as in a file explorer
+    /// (João, 2026-11-25 — it changed nothing until then); with Ctrl it keeps them.</summary>
+    private void OnWidgetsBanded(IReadOnlyList<UIElement> elements, bool add)
+    {
+        if (_panel is null) return;
+
+        var caught = elements.Select(e => _byElement.GetValueOrDefault(e)).OfType<DesktopWidgetDefinition>().ToList();
+        if (caught.Count == 0)
+        {
+            if (!add) Select(null);
+            return;
+        }
+
+        SetSelection(add && JoinsSelection(caught[0]) ? [.. _selection, .. caught] : caught);
     }
 
     /// <summary>
@@ -1721,12 +1850,6 @@ public sealed class DesktopWidgetService
     {
         BeginEditSession();
         _bar?.OpenAddMenu();
-    }
-
-    private void RemoveFromPanel(DesktopWidgetDefinition definition)
-    {
-        Remove(definition);
-        Select(null);
     }
 
     /// <summary>
@@ -2257,8 +2380,10 @@ public sealed class DesktopWidgetService
 
         if (_panel?.Target == definition) _panel.ViewModel.SyncGeometry();
 
-        // The selection is drawn by the screen that holds the widget, and the one it left has let go of it.
-        if (definition == _selected) ShowSelection();
+        // The selection is drawn by the screen that holds the widget, and the one it left has let go of it. One of
+        // several chosen together leaves them: a selection lives on one screen.
+        if (_selection.Count > 1 && _selection.Contains(definition)) SetSelection([.. _selection.Where(w => w != definition)]);
+        else if (_selection.Contains(definition)) ShowSelection();
     }
 
     /// <summary>

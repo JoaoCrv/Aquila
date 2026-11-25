@@ -23,8 +23,8 @@ public partial class WidgetEditorPanel : Wpf.Ui.Controls.FluentWindow
     /// hardware.</summary>
     private readonly AquilaState _state;
 
-    /// <summary>Raised when the user removes the widget being edited.</summary>
-    public event Action<DesktopWidgetDefinition>? RemoveRequested;
+    /// <summary>Raised when the user removes the widget being edited, or the several chosen together.</summary>
+    public event Action? RemoveRequested;
 
     /// <summary>Raised for Ctrl+D or the Duplicate button. The panel does not own the widget list — the domain
     /// service does, and it answers by selecting the copy.</summary>
@@ -118,7 +118,15 @@ public partial class WidgetEditorPanel : Wpf.Ui.Controls.FluentWindow
         ViewModel.Load(_state, definition, presetSensorIdentifier: null);
     }
 
-    /// <summary>The definition currently shown, so the host knows what Remove refers to.</summary>
+    /// <summary>Points the panel at several widgets chosen together: a view of what suits them all.</summary>
+    public void EditMany(IReadOnlyList<DesktopWidgetDefinition> widgets)
+    {
+        Target = null;
+        ViewModel.LoadMany(widgets);
+    }
+
+    /// <summary>The definition currently shown when it is one, so the host knows what the panel's edits refer to.
+    /// </summary>
     public DesktopWidgetDefinition? Target { get; private set; }
 
     /// <summary>Raised when the panel has been dragged somewhere by hand, with where it now stands.</summary>
@@ -184,10 +192,7 @@ public partial class WidgetEditorPanel : Wpf.Ui.Controls.FluentWindow
 
     private void Duplicate_Click(object sender, RoutedEventArgs e) => DuplicateRequested?.Invoke();
 
-    private void Remove_Click(object sender, RoutedEventArgs e)
-    {
-        if (Target is { } target) RemoveRequested?.Invoke(target);
-    }
+    private void Remove_Click(object sender, RoutedEventArgs e) => RemoveRequested?.Invoke();
 
     private void Close_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
 
@@ -209,7 +214,7 @@ public partial class WidgetEditorPanel : Wpf.Ui.Controls.FluentWindow
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
-        if (e.Handled || Target is null || OwnsArrows(Keyboard.FocusedElement as DependencyObject)) return;
+        if (e.Handled || !ViewModel.HasSelection || OwnsArrows(Keyboard.FocusedElement as DependencyObject)) return;
 
         var step = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 10 : 1;
         (double dx, double dy)? by = e.Key switch
@@ -250,12 +255,12 @@ public partial class WidgetEditorPanel : Wpf.Ui.Controls.FluentWindow
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Handled || Target is null) return;
+        if (e.Handled || !ViewModel.HasSelection) return;
 
         switch (e.Key)
         {
             case Key.Delete:
-                RemoveRequested?.Invoke(Target);
+                RemoveRequested?.Invoke();
                 break;
             case Key.Escape when ViewModel.IsGalleryOpen:
                 ViewModel.IsGalleryOpen = false;
