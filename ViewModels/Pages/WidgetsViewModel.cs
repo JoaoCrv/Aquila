@@ -2,16 +2,34 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using Aquila.Models;
 using Aquila.Services;
+using Aquila.Services.EditMode;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace Aquila.ViewModels.Pages;
 
+/// <summary>A screen's card at the top of the Pages page.</summary>
+public sealed record ScreenCard(string Key, string Label, string Detail, bool Connected, bool Chosen);
+
+/// <summary>A page's thumbnail: the screen's shape with a block for each widget, drawn from the definitions alone, so a
+/// page not on show is never built to be pictured.</summary>
+public sealed record PageCard(string File, string Name, string Detail, bool Showing, bool ShowsBadge, bool Chosen,
+    double Width, double Height, IReadOnlyList<Rect> Blocks);
+
+/// <summary>The "New page" tile after the thumbnails, as large as one.</summary>
+public sealed record NewPageTile(double Width, double Height);
+
+/// <summary>A folder heading in the chosen page's list, and a widget under it or on its own.</summary>
+public sealed record FolderLine(string Name, string Count);
+public sealed record WidgetLine(WidgetSummary Summary, bool Inside);
+
+/// <summary>A choice of how often a screen's pages turn.</summary>
+public sealed record TurnInterval(int Seconds, string Label);
+
 /// <summary>
-/// The Widgets page: a live preview of the single-sensor pieces (#23) — one example of each, reading real
-/// sensors from the same AquilaService tick every other page uses — plus the controls for the desktop
-/// surface (#24). Those controls live here rather than in Settings because this is where widgets are
-/// managed; keeping them in one place also avoids two views owning the same state.
+/// The Pages page (docs/paginas-passo-1, phase 5): each screen's pages of widgets — which shows, which turn and how often,
+/// and what is on each — with the switch for the desktop surface (#24) above them. It replaced the Widgets page, whose
+/// list of widgets and their problems is now the chosen page's.
 /// </summary>
 public partial class WidgetsViewModel : ObservableObject
 {
@@ -20,6 +38,20 @@ public partial class WidgetsViewModel : ObservableObject
     private readonly DesktopWidgetService _widgets;
     private readonly MainWindowService _mainWindow;
     private bool _initialized;
+
+    /// <summary>What the page is about: a screen, by its key, and one of its pages, by its file.</summary>
+    private string? _chosenScreen;
+    private string? _chosenPage;
+
+    /// <summary>While the page is on show — the desktop turning a page then has the "Showing" mark move.</summary>
+    private bool _visible;
+
+    /// <summary>While the form is being filled, so the rotation fields write nothing back.</summary>
+    private bool _filling;
+
+    /// <summary>The page whose name the Name field holds — filled again only for another page, so the desktop turning a
+    /// page while a name is being typed does not take the typing away.</summary>
+    private string? _namedPage;
 
     public WidgetsViewModel(SettingsService settings,
         DesktopSurface.DesktopSurfaceService surface, DesktopWidgetService widgets, MainWindowService mainWindow)
@@ -37,34 +69,248 @@ public partial class WidgetsViewModel : ObservableObject
         // Started and not awaited, which an event handler cannot do anyway. Nothing follows it here, so
         // the sequence inside StopEditing is the whole of the ordering that matters.
         _widgets.FinishRequested += save => _ = StopEditing(save);
+        _widgets.ShownChanged += () =>
+        {
+            if (_visible) Refresh();
+        };
     }
 
+    public ObservableCollection<ScreenCard> Screens { get; } = [];
+    public ObservableCollection<object> PageCards { get; } = [];
+
     /// <summary>
-    /// What exists on the desktop, and what is wrong with it.
+    /// The chosen page's widgets, and what is wrong with each — in folders, front to back.
     ///
     /// A widget that cannot draw is invisible, and invisible looks exactly like deleted. Without this the
-    /// only way to tell a broken widget from a removed one was to open widgets.json.
+    /// only way to tell a broken widget from a removed one was to open the page's file.
     /// </summary>
-    public ObservableCollection<WidgetSummary> Widgets { get; } = [];
+    public ObservableCollection<object> Widgets { get; } = [];
 
-    /// <summary>Rebuilt when the page is shown, and after anything that changes the set — the sensors are
-    /// not populated when this view model is constructed, so a list built once would report every reading
-    /// as missing.</summary>
-    public void RefreshWidgets()
+    [ObservableProperty] private bool _hasScreens;
+    [ObservableProperty] private bool _noScreens;
+    [ObservableProperty] private bool _isPageEmpty;
+    [ObservableProperty] private bool _showsIdentify;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanShow))] private PageCard? _chosen;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanShow))] private bool _isChosenConnected;
+    [ObservableProperty] private bool _isScreenEmpty;
+    [ObservableProperty] private bool _canRotate;
+    [ObservableProperty] private bool _showsOnePageHint;
+    [ObservableProperty] private string _pageName = string.Empty;
+    [ObservableProperty] private bool _rotate;
+    [ObservableProperty] private IReadOnlyList<TurnInterval> _intervals = [];
+    [ObservableProperty] private TurnInterval? _interval;
+
+    public void Shown()
+    {
+        _visible = true;
+        _namedPage = null;   // a page may have been renamed in the edit bar meanwhile
+        Refresh();
+    }
+
+    public void Hidden() => _visible = false;
+
+    /// <summary>
+    /// Builds the page again from the service, keeping the screen and the page chosen while they exist. Asked when the
+    /// page is shown — the sensors are not populated when this view model is constructed, so a list built once would
+    /// report every reading as missing — after anything done here, and when the desktop changes under it.
+    /// </summary>
+    public void Refresh()
+    {
+        _filling = true;
+        var screens = _widgets.PagesByScreen();
+        var summaries = _widgets.Describe();
+
+        var screen = screens.FirstOrDefault(s => s.Key == _chosenScreen)
+            ?? screens.FirstOrDefault(s => s.Primary) ?? screens.FirstOrDefault();
+        _chosenScreen = screen?.Key;
+        var page = screen?.Pages.FirstOrDefault(p => p.File == _chosenPage)
+            ?? screen?.Pages.FirstOrDefault(p => p.Showing) ?? screen?.Pages.FirstOrDefault();
+        _chosenPage = page?.File;
+
+        HasScreens = screen is not null;
+        NoScreens = !HasScreens;
+        ShowsIdentify = screens.Count(s => s.Connected) > 1;
+        Screens.Clear();
+        foreach (var s in screens)
+            Screens.Add(new ScreenCard(s.Key, s.Label, Plural(s.Pages.Count, "page"), s.Connected, s == screen));
+
+        PageCards.Clear();
+        Chosen = null;
+        foreach (var tab in screen?.Pages ?? [])
+        {
+            var card = Card(tab, screen!, summaries.Where(w => w.Definition.Page == tab.File).Select(w => w.Definition).ToList());
+            PageCards.Add(card);
+            if (card.Chosen) Chosen = card;
+        }
+        if (screen is { Connected: true } && PageCards.LastOrDefault() is PageCard last)
+            PageCards.Add(new NewPageTile(last.Width, last.Height));
+
+        IsChosenConnected = screen?.Connected == true;
+        IsScreenEmpty = screen is { Connected: true, Pages.Count: 0 };
+        CanRotate = screen is { Connected: true, Pages.Count: > 1 };
+        ShowsOnePageHint = screen is { Connected: true, Pages.Count: 1 };
+        if (_namedPage != _chosenPage)
+        {
+            PageName = Chosen?.Name ?? string.Empty;
+            _namedPage = _chosenPage;
+        }
+
+        var rule = screen is null ? new ScreenRotation() : _widgets.RotationOf(screen.Key);
+        var seconds = (int)rule.Every.TotalSeconds;
+        Intervals = [.. Choices.Union([seconds]).Order().Select(s => new TurnInterval(s, Words(s)))];
+        Interval = Intervals.First(i => i.Seconds == seconds);
+        Rotate = rule.Rotate;
+
+        FillWidgets(summaries.Where(w => w.Definition.Page == _chosenPage).ToList());
+        _filling = false;
+    }
+
+    /// <summary>The thumbnail fitted into 176 × 112, each widget a block where it stands, back to front.</summary>
+    private PageCard Card(DesktopWidgetService.PageTab tab, DesktopWidgetService.ScreenPages screen,
+        List<DesktopWidgetDefinition> widgets)
+    {
+        var scale = Math.Min(176 / screen.Size.Width, 112 / screen.Size.Height);
+        var blocks = widgets.OrderBy(w => w.ZIndex)
+            .Select(w => new Rect(w.X * scale, w.Y * scale, Math.Max(2, w.Width * scale), Math.Max(2, w.Height * scale)))
+            .ToList();
+        return new PageCard(tab.File, tab.Name, Plural(widgets.Count, "widget"), tab.Showing,
+            tab.Showing && screen.Pages.Count > 1, tab.File == _chosenPage,
+            screen.Size.Width * scale, screen.Size.Height * scale, blocks);
+    }
+
+    /// <summary>Each folder where its frontmost widget stands, its widgets under it — the edit bar's order.</summary>
+    private void FillWidgets(List<WidgetSummary> onPage)
     {
         Widgets.Clear();
-        foreach (var summary in _widgets.Describe()) Widgets.Add(summary);
+        var front = Layers.FrontToBack([.. onPage.Select(w => w.Definition.ZIndex)]);
+        foreach (var (folder, at) in Folders.Listed([.. front.Select(i => onPage[i].Definition.Group)]))
+        {
+            if (folder.Length > 0) Widgets.Add(new FolderLine(folder, Plural(at.Count, "widget")));
+            foreach (var k in at) Widgets.Add(new WidgetLine(onPage[front[k]], folder.Length > 0));
+        }
+        IsPageEmpty = onPage.Count == 0;
+    }
+
+    private static readonly int[] Choices = [5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600];
+
+    private static string Words(int seconds) =>
+        seconds == 3600 ? "1 h" : seconds % 60 == 0 ? $"{seconds / 60} min" : $"{seconds} s";
+
+    private static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
+
+    partial void OnRotateChanged(bool value) => WriteRotation();
+
+    partial void OnIntervalChanged(TurnInterval? value) => WriteRotation();
+
+    private void WriteRotation()
+    {
+        if (!_filling && _chosenScreen is { } key && Interval is { } every)
+            _widgets.SetRotation(key, Rotate, every.Seconds);
+    }
+
+    /// <summary>The page's name, written when the field is left or Enter is pressed — not at every key, which would
+    /// write the page's file at every key.</summary>
+    public void Rename()
+    {
+        if (_chosenPage is null) return;
+        _widgets.RenamePage(_chosenPage, PageName);
+        _namedPage = null;   // the name as kept: trimmed, or the old one back for an empty field
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void ChooseScreen(ScreenCard? card)
+    {
+        if (card is null || card.Key == _chosenScreen) return;
+        _chosenScreen = card.Key;
+        _chosenPage = null;
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void ChoosePage(PageCard? card)
+    {
+        if (card is null) return;
+        _chosenPage = card.File;
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void NewPage()
+    {
+        if (_chosenScreen is null || !IsChosenConnected) return;
+        _chosenPage = _widgets.CreatePage(_chosenScreen);
+        Refresh();
+    }
+
+    /// <summary>A screen with no pages: the starter widgets on its first page, or an empty one to fill at once.</summary>
+    [RelayCommand]
+    private void StartPage(string? starter)
+    {
+        if (_chosenScreen is null) return;
+        _chosenPage = _widgets.CreatePage(_chosenScreen, starter == "starter");
+        Refresh();
+        if (starter != "starter") EditPage();
+    }
+
+    public bool CanShow => Chosen is { Showing: false } && IsChosenConnected;
+
+    [RelayCommand]
+    private void ShowPage()
+    {
+        if (_chosenPage is null) return;
+        _widgets.ShowPage(_chosenPage);
+        Refresh();
+    }
+
+    public bool CanMoveLeft => Chosen is { } card && PageCards.IndexOf(card) > 0;
+    public bool CanMoveRight => Chosen is { } card && PageCards.OfType<PageCard>().LastOrDefault() != card;
+
+    [RelayCommand]
+    private void MovePage(string? step)
+    {
+        if (_chosenPage is null || !int.TryParse(step, out var by)) return;
+        _widgets.MovePage(_chosenPage, by);
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void DuplicatePage()
+    {
+        if (_chosenPage is null) return;
+        _chosenPage = _widgets.DuplicatePage(_chosenPage) ?? _chosenPage;
+        Refresh();
+    }
+
+    /// <summary>The connected screens the chosen page could move to — every one but its own.</summary>
+    public IReadOnlyList<ScreenCard> MoveTargets => [.. Screens.Where(s => s.Connected && s.Key != _chosenScreen)];
+
+    [RelayCommand]
+    private void MovePageTo(ScreenCard? screen)
+    {
+        if (_chosenPage is null || screen is null) return;
+        _widgets.MovePageTo(_chosenPage, screen.Key);
+        _chosenScreen = screen.Key;
+        Refresh();
+    }
+
+    [RelayCommand]
+    private async Task DeletePage()
+    {
+        if (_chosenPage is null) return;
+        await _widgets.DeletePage(_chosenPage);
+        Refresh();
     }
 
     /// <summary>Forgets a widget, from the list rather than from the desktop — the way to reach one that
     /// cannot be seen because it does not draw.</summary>
     [RelayCommand]
-    private void RemoveWidget(WidgetSummary? summary)
+    private void RemoveWidget(WidgetLine? line)
     {
-        if (summary is null) return;
+        if (line is null) return;
 
-        _widgets.Remove(summary.Definition);
-        RefreshWidgets();
+        _widgets.Remove(line.Summary.Definition);
+        Refresh();
     }
 
     [ObservableProperty]
@@ -101,6 +347,7 @@ public partial class WidgetsViewModel : ObservableObject
             if (IsEditingOnDesktop) _ = StopEditingThenHide();
             else _surface.Hide();
         }
+        Refresh();
     }
 
     /// <summary>Closes the edit session and only then hides the surface. Exists because the two cannot be
@@ -109,6 +356,7 @@ public partial class WidgetsViewModel : ObservableObject
     {
         await StopEditing(save: true);
         _surface.Hide();
+        Refresh();
     }
 
     /// <summary>Flashes a number on each monitor, like Windows' own Identify button — a momentary answer
@@ -117,9 +365,9 @@ public partial class WidgetsViewModel : ObservableObject
     private void IdentifyScreens() => _surface.IdentifyScreens();
 
     /// <summary>
-    /// Takes the user to the desktop to add a widget: edit mode, with the edit bar's Add widget menu open — the
-    /// same menu, starting from what is to be seen. Adding one means going to the desktop to place and dress it
-    /// anyway, and the widget is made once something is chosen, not before.
+    /// Takes the user to the desktop to add a widget to the chosen page: edit mode on it, with the edit bar's Add widget
+    /// menu open — the same menu, starting from what is to be seen. Adding one means going to the desktop to place and
+    /// dress it anyway, and the widget is made once something is chosen, not before.
     /// </summary>
     [RelayCommand]
     private void AddWidget()
@@ -129,8 +377,18 @@ public partial class WidgetsViewModel : ObservableObject
         // back. Populate is idempotent, so turning the surface on twice is harmless.
         if (!ShowOnDesktop) ShowOnDesktop = true;
 
-        StartEditing();
+        EditPage();
         _widgets.OpenAddMenu();
+    }
+
+    /// <summary>Edit mode on the chosen page: shown on its screen, whose pages the bar's tabs then are.</summary>
+    [RelayCommand]
+    private void EditPage()
+    {
+        StartEditing();
+        if (_chosenScreen is null || _chosenPage is null || !IsChosenConnected) return;
+        _widgets.EditScreen(_chosenScreen);
+        _widgets.ShowPage(_chosenPage);
     }
 
     /// <summary>
@@ -186,7 +444,7 @@ public partial class WidgetsViewModel : ObservableObject
             foreach (var locked in _widgets.LockedEdits)
                 if (await Dialogs.Ask(
                         "Built-in preset",
-                        $"\u201c{locked.Name}\u201d is a built-in preset and cannot be changed.",
+                        $"“{locked.Name}” is a built-in preset and cannot be changed.",
                         yes: "Save as a copy",
                         no: "Put it back"))
                     _widgets.KeepAsNew(locked);
@@ -194,7 +452,8 @@ public partial class WidgetsViewModel : ObservableObject
         IsEditingOnDesktop = false;
         _surface.SetEditing(false);
         _widgets.EndEditSession(save);
-        RefreshWidgets();
+        _namedPage = null;
+        Refresh();
 
         // Put back what entering edit mode swept aside. Wanting to see the desktop for twenty seconds is
         // not a reason to have to rebuild a whole workspace afterwards.

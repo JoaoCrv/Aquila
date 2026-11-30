@@ -115,7 +115,10 @@ public sealed partial class EditBarViewModel(DesktopWidgetService widgets, Setti
     public void ShowPage(DesktopWidgetService.PageTab page) => widgets.ShowPage(page.File);
     public void AddPage() => widgets.AddPage();
     public void RenamePage(DesktopWidgetService.PageTab page, string name) => widgets.RenamePage(page.File, name);
-    public void DuplicatePage(DesktopWidgetService.PageTab page) => widgets.DuplicatePage(page.File);
+    public void DuplicatePage(DesktopWidgetService.PageTab page)
+    {
+        if (widgets.DuplicatePage(page.File) is { } copy) widgets.ShowPage(copy);
+    }
     public void MovePage(DesktopWidgetService.PageTab page, int step) => widgets.MovePage(page.File, step);
     public Task DeletePage(DesktopWidgetService.PageTab page) => widgets.DeletePage(page.File);
 

@@ -140,7 +140,7 @@ public sealed class DesktopWidgetService
         if (surfaces.Count == 0) return; // surface not shown (feature disabled)
 
         var hardware = _aquila.State.Hardware;
-        _widgets ??= LoadOrSeed(hardware);
+        _widgets ??= LoadOrSeed();
 
         // Idempotent on purpose: remove anything placed before, so calling this twice (a display rebuild
         // racing a settings toggle, say) can't leave duplicate widgets stacked on the canvas.
@@ -176,6 +176,7 @@ public sealed class DesktopWidgetService
         // element to be drawn around.
         ShowSelection();
         ScheduleRotation();
+        ShownChanged?.Invoke();
     }
 
     /// <summary>The widgets on show that draw nothing, for <see cref="ReportSilentWidgets"/>: counted again from nothing
@@ -374,13 +375,21 @@ public sealed class DesktopWidgetService
     }
 
     /// <summary>
-    /// Shows a page on the screen being edited, with no transition: a tab clicked. Which page a screen shows belongs to
-    /// this machine, not to the session — kept in settings at once, not undone, and not thrown away by Discard.
+    /// Shows a page on its own screen. In an edit session, a tab clicked: at once, with no transition. Outside one, from
+    /// the Pages page: turned, as the tray's Next page turns it. Which page a screen shows belongs to this machine, not
+    /// to the session — kept in settings at once, not undone, and not thrown away by Discard.
     /// </summary>
     public void ShowPage(string file)
     {
-        var screen = EditedSurface();
+        var page = _pages.Find(p => p.File == file);
+        var screen = _surfaces.Surfaces.FirstOrDefault(s => s.Key == WidgetSurface.ScreenKeyOf(page?.Surface));
         if (screen.Canvas is null || ShownOn(screen.Key) == file) return;   // a double-click's first clicks
+
+        if (_snapshot is null)
+        {
+            Turn(screen, file, byHand: true);
+            return;
+        }
 
         _settings.Current.ShowingPages[screen.Key] = file;
         _settings.Save();
@@ -390,19 +399,33 @@ public sealed class DesktopWidgetService
         RefreshBarSoon();
     }
 
-    /// <summary>The bar's "+": a page after the last, "Page N", shown at once — empty, ready for widgets.</summary>
+    /// <summary>The bar's "+": a page after the last, shown at once — empty, ready for widgets.</summary>
     public void AddPage()
     {
         var screen = EditedSurface();
-        if (screen.Canvas is null) return;
+        if (screen.Canvas is not null) ShowPage(CreatePage(screen.Key));
+    }
 
-        var own = PagesOn(screen.Key);
-        var name = Enumerable.Range(own.Count + 1, 1000).Select(n => $"Page {n}").First(n => !own.Exists(p => p.Name == n));
-        var page = NewPage(name, WidgetSurface.Screen(screen.Key), own.Count == 0 ? 0 : own[^1].Order + 1);
+    /// <summary>
+    /// A page after a screen's last, returned by its file: its first page is a Default page, any other "Page N". Empty,
+    /// or with the starter widgets — the Pages page's "Start your first page". Saved at once outside an edit session,
+    /// like every page change here, and a step inside one.
+    /// </summary>
+    public string CreatePage(string screenKey, bool starter = false)
+    {
+        var widgets = Loaded();
+        var own = PagesOn(screenKey);
+        var name = own.Count == 0
+            ? WidgetPage.DefaultName
+            : Enumerable.Range(own.Count + 1, 1000).Select(n => $"Page {n}").First(n => !own.Exists(p => p.Name == n));
+        var page = NewPage(name, WidgetSurface.Screen(screenKey), own.Count == 0 ? 0 : own[^1].Order + 1);
 
         _pages.Add(page);
+        if (starter) widgets.AddRange(Starter(page.Surface, page.File));
+        SaveUnlessEditing();
         Step();
-        ShowPage(page.File);
+        Populate();   // a screen that showed nothing shows it now
+        return page.File;
     }
 
     public void RenamePage(string file, string name)
@@ -413,14 +436,15 @@ public sealed class DesktopWidgetService
 
         // The file keeps its name: it is the page's identity, and what settings remember it by.
         page.Name = name;
+        SaveUnlessEditing();
         Step();
     }
 
-    /// <summary>A copy of a page and its widgets, right after it, shown at once.</summary>
-    public void DuplicatePage(string file)
+    /// <summary>A copy of a page and its widgets, right after it, returned by its file — the bar then shows it.</summary>
+    public string? DuplicatePage(string file)
     {
         var page = _pages.Find(p => p.File == file);
-        if (page is null || _widgets is null) return;
+        if (page is null || _widgets is null) return null;
 
         foreach (var later in _pages.Where(p => p.Surface == page.Surface && p.Order > page.Order)) later.Order++;
         var copy = NewPage($"{page.Name} copy", page.Surface, page.Order + 1);
@@ -433,8 +457,10 @@ public sealed class DesktopWidgetService
             _widgets.Add(twin);
         }
 
+        SaveUnlessEditing();
         Step();
-        ShowPage(copy.File);
+        Populate();   // a screen with two pages now may start turning them
+        return copy.File;
     }
 
     /// <summary>A page one place earlier (−1) or later (+1) among its screen's.</summary>
@@ -449,30 +475,101 @@ public sealed class DesktopWidgetService
 
         (own[at], own[at + step]) = (own[at + step], own[at]);
         for (var i = 0; i < own.Count; i++) own[i].Order = i;
+        SaveUnlessEditing();
         Step();
     }
 
-    /// <summary>Deletes a page and its widgets — asking first when it has any. Undo brings them back until the save,
-    /// which deletes the file. The last page of a screen can go: the screen is then empty.</summary>
+    /// <summary>A page and its widgets moved to another screen, after its pages — the Pages page's "Move to", above
+    /// all for a page whose screen is not connected. The widgets are held on the new screen, as a widget sent there is.
+    /// </summary>
+    public void MovePageTo(string file, string screenKey)
+    {
+        var page = _pages.Find(p => p.File == file);
+        if (page is null || _widgets is null || WidgetSurface.ScreenKeyOf(page.Surface) == screenKey) return;
+
+        var own = PagesOn(screenKey);
+        page.Surface = WidgetSurface.Screen(screenKey);
+        page.Order = own.Count == 0 ? 0 : own[^1].Order + 1;
+        var moving = _widgets.Where(w => w.Page == file).ToList();
+        foreach (var widget in moving) widget.Surface = page.Surface;
+
+        SaveUnlessEditing();
+        Step();
+        Populate();
+        _surfaces.Nudge([.. moving.Select(ElementOf).OfType<UIElement>()], 0, 0);
+        KeepSelection();
+        RefreshBarSoon();
+    }
+
+    /// <summary>Deletes a page and its widgets — asking first when it has any. In an edit session Undo brings them back
+    /// until the save, which deletes the file. The last page of a screen can go: the screen is then empty.</summary>
     public async Task DeletePage(string file)
     {
         var page = _pages.Find(p => p.File == file);
         if (page is null || _widgets is null) return;
 
         var count = _widgets.Count(w => w.Page == file);
+        var undo = _snapshot is null ? "" : $" Undo brings {(count == 1 ? "it" : "them")} back until you save.";
         if (count > 0 && !await Dialogs.Ask($"Delete {page.Name}?",
-                $"{(count == 1 ? "Its widget goes" : $"Its {count} widgets go")} with it. Undo brings "
-                + $"{(count == 1 ? "it" : "them")} back until you save.",
+                $"{(count == 1 ? "Its widget goes" : $"Its {count} widgets go")} with it.{undo}",
                 yes: "Delete", no: "Keep"))
             return;
 
         _widgets.RemoveAll(w => w.Page == file);
         _pages.Remove(page);
+        SaveUnlessEditing();
         Step();
         Populate();
 
         KeepSelection();
         RefreshBarSoon();
+    }
+
+    // --- The Pages page (docs/paginas-passo-1, phase 5) ---
+
+    /// <summary>A screen as the Pages page shows it: its size in DIPs, for the thumbnails — one not connected has none
+    /// and is drawn 16:9 — and its pages in order, each saying whether it is on show.</summary>
+    public sealed record ScreenPages(string Key, string Label, bool Primary, bool Connected, Size Size,
+        IReadOnlyList<PageTab> Pages);
+
+    /// <summary>The connected screens, then those not connected that still have pages. None while the surface is off:
+    /// there are no screens drawn to speak of.</summary>
+    public IReadOnlyList<ScreenPages> PagesByScreen()
+    {
+        Loaded();
+        var surfaces = _surfaces.Surfaces;
+        if (surfaces.Count == 0) return [];
+
+        var primary = PrimarySurface(surfaces).Key;
+        IReadOnlyList<PageTab> Tabs(string key) =>
+            [.. PagesOn(key).Select(p => new PageTab(p.File, p.Name, _shown.ContainsKey(p.File)))];
+
+        var screens = surfaces.Select(s =>
+        {
+            var dpi = VisualTreeHelper.GetDpi(s.Canvas);
+            return new ScreenPages(s.Key, s.Label, s.Key == primary, true,
+                new Size(s.Bounds.Width / dpi.DpiScaleX, s.Bounds.Height / dpi.DpiScaleY), Tabs(s.Key));
+        }).ToList();
+
+        var away = _pages.Select(p => WidgetSurface.ScreenKeyOf(p.Surface)).OfType<string>().Distinct()
+            .Where(key => !screens.Exists(s => s.Key == key));
+        screens.AddRange(away.Select(key => new ScreenPages(key, "Not connected", false, false, new Size(1920, 1080), Tabs(key))));
+        return screens;
+    }
+
+    /// <summary>Raised when what the screens show may have changed — drawn again, or a page turned — so the Pages page
+    /// can say which page is on show while it is open.</summary>
+    public event Action? ShownChanged;
+
+    /// <summary>A screen's rule for turning its pages, kept while off so the interval comes back with it.</summary>
+    public ScreenRotation RotationOf(string screenKey) =>
+        _settings.Current.PageRotation.GetValueOrDefault(screenKey) ?? new ScreenRotation();
+
+    public void SetRotation(string screenKey, bool rotate, int seconds)
+    {
+        _settings.Current.PageRotation[screenKey] = new ScreenRotation { Rotate = rotate, Seconds = seconds };
+        _settings.Save();
+        ScheduleRotation();
     }
 
     /// <summary>Moves a widget to another page — of its screen, from the panel's Page card, or of another, from the
@@ -559,6 +656,7 @@ public sealed class DesktopWidgetService
 
         if (ShownOn(surface.Key) is { } leaving) _shown.Remove(leaving);
         _shown[file] = surface;
+        ShownChanged?.Invoke();
 
         var turn = _turnOf[surface.Key] = ++_turns;
         bool Current() => _turnOf.GetValueOrDefault(surface.Key) == turn;
@@ -717,17 +815,24 @@ public sealed class DesktopWidgetService
         _layout.SavePages(_pages);
     }
 
-    private List<DesktopWidgetDefinition> LoadOrSeed(HardwareNode hardware)
+    private List<DesktopWidgetDefinition> LoadOrSeed()
     {
         var saved = Loaded();
         if (saved.Count > 0) return saved;
 
         // A Default page on the primary screen, made by the save below (Paginate).
-        var screen = WidgetSurface.Screen(PrimarySurface(_surfaces.Surfaces).Key);
+        saved.AddRange(Starter(WidgetSurface.Screen(PrimarySurface(_surfaces.Surfaces).Key), page: string.Empty));
+        SaveLayout();
+        return saved;
+    }
 
+    /// <summary>The starter widgets this machine can draw, for a screen — and a page, or none for the save to find one.
+    /// </summary>
+    private IEnumerable<DesktopWidgetDefinition> Starter(string surface, string page)
+    {
         foreach (var (kind, title, lookup, x, y, width, height) in _starter)
         {
-            var identifier = lookup(hardware)?.Identifier;
+            var identifier = lookup(_aquila.State.Hardware)?.Identifier;
             if (string.IsNullOrEmpty(identifier)) continue;
 
             var widget = new DesktopWidgetDefinition
@@ -735,17 +840,15 @@ public sealed class DesktopWidgetService
                 Kind = kind,
                 Title = title,
                 Series = [new WidgetSeries { SensorIdentifier = identifier }],
-                Surface = screen,
+                Surface = surface,
+                Page = page,
                 X = x, Y = y, Width = width, Height = height,
             };
 
             // Made now, as Add widget makes one: the chart with its number in the title, its dot and its states.
             WidgetCatalog.For(kind).MadeNow?.Invoke(widget);
-            saved.Add(widget);
+            yield return widget;
         }
-
-        SaveLayout();
-        return saved;
     }
 
     public void Remove(DesktopWidgetDefinition definition)
