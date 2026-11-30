@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Velopack;
 using Velopack.Sources;
 using Wpf.Ui;
@@ -14,8 +15,13 @@ namespace Aquila.Services
         private readonly GithubSource _source;
         private readonly SemaphoreSlim _checkLock = new(1, 1);
 
-        public UpdateService(IConfiguration configuration)
+        /// <summary>Every failure is logged as well as shown. The status text reaches only somebody who opens
+        /// Settings, and the startup check runs in the tray, so a check that failed there left no trace.</summary>
+        private readonly ILogger<UpdateService> _logger;
+
+        public UpdateService(IConfiguration configuration, ILogger<UpdateService> logger)
         {
+            _logger = logger;
             var url = configuration["Velopack:UpdateUrl"] ?? "https://github.com/JoaoCrv/Aquila";
             _source = new GithubSource(url, null, false);
         }
@@ -85,7 +91,7 @@ namespace Aquila.Services
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Silent update check failed: {ex.Message}");
+                _logger.LogWarning(ex, "Startup update check failed");
             }
         }
 
@@ -177,6 +183,7 @@ namespace Aquila.Services
             }
             catch (Exception ex)
             {
+                _logger.LogWarning(ex, "Update check failed");
                 IsUpdateAvailable = false;
                 PendingUpdateInfo = null;
                 SetStatus(silent
@@ -208,6 +215,7 @@ namespace Aquila.Services
             }
             catch (Exception ex)
             {
+                _logger.LogError(ex, "Update download failed");
                 SetStatus($"The update download failed. {ex.Message}", StatusKind.Bad);
                 return UpdateDownloadResult.Failed(StatusMessage);
             }
