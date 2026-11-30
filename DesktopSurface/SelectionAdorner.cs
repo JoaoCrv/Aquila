@@ -16,6 +16,9 @@ namespace Aquila.DesktopSurface;
 /// The colours are handed in — the accent and the text that reads on it — because this folder knows no theme; the
 /// caller reads them when it selects. Only the handles take the mouse: the outline and the label are drawn, not hit,
 /// so pressing on a selected widget still reaches the widget and drags it.
+///
+/// One of several chosen together is drawn with the outline alone: they are resized one at a time, so the handles,
+/// and the size they would change, belong to a widget chosen on its own.
 /// </summary>
 internal sealed class SelectionAdorner : Adorner
 {
@@ -54,16 +57,20 @@ internal sealed class SelectionAdorner : Adorner
     public event Action<Corner>? Resizing;
     public event Action<Corner>? ResizeCompleted;
 
-    public SelectionAdorner(UIElement widget, Brush accent, Brush onAccent) : base(widget)
+    /// <summary>Whether it has its handles and size label: a widget chosen on its own.</summary>
+    private readonly bool _alone;
+
+    public SelectionAdorner(UIElement widget, Brush accent, Brush onAccent, bool alone) : base(widget)
     {
         _accent = accent;
         _onAccent = onAccent;
+        _alone = alone;
         _outline = new Pen(accent, Stroke);
         _outline.Freeze();
 
         _handles = new VisualCollection(this);
         var template = HandleTemplate(accent);
-        foreach (var corner in Enum.GetValues<Corner>())
+        foreach (var corner in alone ? Enum.GetValues<Corner>() : [])
         {
             var handle = new Thumb
             {
@@ -128,6 +135,7 @@ internal sealed class SelectionAdorner : Adorner
         var size = AdornedElement.RenderSize;
         var outline = OutlineOf(size);
         drawingContext.DrawRoundedRectangle(null, _outline, outline, Radius, Radius);
+        if (!_alone) return;
 
         var dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var text = new FormattedText(

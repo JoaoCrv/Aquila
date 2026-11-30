@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Aquila.Models;
 
 /// <summary>
@@ -234,14 +236,26 @@ public class DesktopWidgetDefinition
     public List<WidgetSeries> Series { get; set; } = [];
 
     /// <summary>
-    /// Where the widget lives, prefixed — see <see cref="WidgetSurface"/>. Today always a monitor
-    /// (<c>screen:DEL-A1B2-DP1</c>); a page claims its own namespace without needing a second field.
+    /// Where the widget lives, prefixed — see <see cref="WidgetSurface"/>. Always a monitor
+    /// (<c>screen:DEL-A1B2-DP1</c>).
     ///
     /// A monitor is named by a stable identity derived from its EDID manufacturer/product code and
     /// connection, not by index or DeviceName — both shift when monitors are unplugged or rearranged. If
     /// the screen is gone the widget falls back to the primary one rather than disappearing.
+    ///
+    /// Since pages, the screen is the PAGE's (<see cref="WidgetPage.Surface"/>): copied onto the widget when its page
+    /// is read, and not written in a page file. Still a property, so everything that asks a widget where it is still
+    /// can; a widget whose screen no longer matches its page's moves to a page of its new screen on the next save.
     /// </summary>
     public string Surface { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The page this widget belongs to, by the page's file name (<see cref="WidgetPage.File"/>) — in memory only. A
+    /// widget belongs to the page whose file holds it, so the file needs no such field; empty for a widget not yet
+    /// given to a page, which the next save does (<c>DesktopLayoutService.Paginate</c>).
+    /// </summary>
+    [JsonIgnore]
+    public string Page { get; set; } = string.Empty;
 
     public double X { get; set; }
     public double Y { get; set; }
@@ -261,6 +275,14 @@ public class DesktopWidgetDefinition
     /// is what makes "edit the preset, every widget follows" possible at all.
     /// </summary>
     public string Preset { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The folder this widget is in, by name, among the widgets of its page — empty for none (docs/selecao-e-pastas).
+    /// A folder is the set of widgets carrying its name and nothing more: no place, size, layer or settings of its own,
+    /// so it can never disagree with its widgets, and the file stays a flat list a bad folder cannot take widgets down
+    /// with. The third of the idiom, after <see cref="Surface"/> (which screen) and <see cref="Preset"/> (which clothes).
+    /// </summary>
+    public string Group { get; set; } = string.Empty;
 
     // --- Content the preset must never hold ---
     //

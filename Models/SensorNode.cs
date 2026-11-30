@@ -83,6 +83,10 @@ public class SensorNode : INotifyPropertyChanged
 
     private int _historyDepth = 60;
 
+    /// <summary>The time between two readings in <see cref="History"/>: the poll's interval, set by what polls. For a
+    /// piece that needs the history in time — a Number's arrow, coming on screen with a page.</summary>
+    public static TimeSpan HistoryStep { get; set; } = TimeSpan.FromSeconds(1);
+
     private void Record()
     {
         if (History.Count >= _historyDepth) History.RemoveAt(0);

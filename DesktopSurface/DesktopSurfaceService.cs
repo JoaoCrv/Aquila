@@ -62,7 +62,9 @@ public sealed class DesktopSurfaceService(Func<IDesktopAnchor> anchorFactory,
             window.WidgetMoved += (element, x, y) => WidgetMoved?.Invoke(ToSurface(window), element, x, y);
             window.WidgetResized += (element, w, h) => WidgetResized?.Invoke(element, w, h);
             window.WidgetRightClicked += OnWidgetRightClicked;
-            window.WidgetSelected += (_, element) => WidgetSelected?.Invoke(element);
+            window.WidgetPressed += (_, element, toggle) => WidgetPressed?.Invoke(element, toggle);
+            window.WidgetClicked += (_, element) => WidgetClicked?.Invoke(element);
+            window.WidgetsBanded += (_, elements, adds) => WidgetsBanded?.Invoke(elements, adds);
             window.Show();
 
             var anchor = anchorFactory();
@@ -149,30 +151,34 @@ public sealed class DesktopSurfaceService(Func<IDesktopAnchor> anchorFactory,
             window.SetEditing(editing);
     }
 
-    /// <summary>Draws one widget as pointed at — on whichever screen holds it — or none. The colours and the label
-    /// are the caller's: this layer knows neither the theme nor what the widget is called.</summary>
-    public void SetHighlighted(System.Windows.UIElement? widget, System.Windows.Media.Brush accent,
+    /// <summary>Draws widgets as pointed at — each on whichever screen holds it — or none. The colours and the label
+    /// are the caller's: this layer knows neither the theme nor what the widgets are called.</summary>
+    public void SetHighlighted(IReadOnlyCollection<System.Windows.UIElement> widgets, System.Windows.Media.Brush accent,
         System.Windows.Media.Brush onAccent, string label)
     {
         foreach (var (window, _) in _surfaces)
-            window.SetHighlighted(widget, accent, onAccent, label);
+            window.SetHighlighted(widgets, accent, onAccent, label);
     }
 
     /// <summary>
-    /// Draws one widget as the one being edited — on whichever screen holds it — or none. The colours, and whether the
-    /// editor's lock keeps its shape, are the caller's to say: this layer knows neither the theme nor the editor.
+    /// Draws the widgets being edited — each by whichever screen holds it — or none. The colours, and whether the
+    /// editor's lock keeps the shape, are the caller's to say: this layer knows neither the theme nor the editor.
     /// </summary>
-    public void SetSelected(System.Windows.UIElement? widget, System.Windows.Media.Brush accent,
+    public void SetSelected(IReadOnlyCollection<System.Windows.UIElement> widgets, System.Windows.Media.Brush accent,
         System.Windows.Media.Brush onAccent, bool keepShape)
     {
         foreach (var (window, _) in _surfaces)
-            window.SetSelected(widget, accent, onAccent, keepShape);
+            window.SetSelected(widgets, accent, onAccent, keepShape);
     }
 
-    /// <summary>Moves a widget by the arrow keys, held on its screen; reported as <see cref="WidgetMoved"/>, like a
-    /// drag.</summary>
-    public void Nudge(System.Windows.UIElement widget, double dx, double dy) =>
-        _surfaces.FirstOrDefault(s => s.Window.Surface.Children.Contains(widget)).Window?.Nudge(widget, dx, dy);
+    /// <summary>Moves widgets by the arrow keys, those of each screen as one, held on it; reported as
+    /// <see cref="WidgetMoved"/>, like a drag.</summary>
+    public void Nudge(IReadOnlyList<System.Windows.UIElement> widgets, double dx, double dy)
+    {
+        foreach (var (window, _) in _surfaces)
+            if (widgets.Where(window.Surface.Children.Contains).ToList() is { Count: > 0 } mine)
+                window.Nudge(mine, dx, dy);
+    }
 
     /// <summary>Raised when a widget is dragged to a new position, with the surface it belongs to. The
     /// seam for persisting layout.</summary>
@@ -189,9 +195,17 @@ public sealed class DesktopSurfaceService(Func<IDesktopAnchor> anchorFactory,
     /// what a widget means.</summary>
     public event Action<Surface, System.Windows.UIElement>? WidgetRightClicked;
 
-    /// <summary>Raised when a widget is pressed in edit mode. What "selected" means is the caller's
-    /// business — this service only reports that one was reached for.</summary>
-    public event Action<System.Windows.UIElement>? WidgetSelected;
+    /// <summary>Raised when a widget is pressed in edit mode, with whether Ctrl was held. What "selected" means is the
+    /// caller's business — this service only reports that one was reached for — and the caller says it at once
+    /// (<see cref="SetSelected"/>), because a drag takes the widgets chosen with the one pressed.</summary>
+    public event Action<System.Windows.UIElement, bool>? WidgetPressed;
+
+    /// <summary>Raised when a widget pressed without Ctrl is let go where it was pressed.</summary>
+    public event Action<System.Windows.UIElement>? WidgetClicked;
+
+    /// <summary>Raised when a rectangle drawn on one screen is let go, with the widgets it touched there and whether
+    /// Ctrl was held.</summary>
+    public event Action<IReadOnlyList<System.Windows.UIElement>, bool>? WidgetsBanded;
 
     private void OnWidgetRightClicked(ScreenCanvasWindow source, System.Windows.UIElement widget) =>
         WidgetRightClicked?.Invoke(ToSurface(source), widget);

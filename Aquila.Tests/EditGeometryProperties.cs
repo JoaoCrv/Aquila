@@ -58,15 +58,40 @@ public sealed class EditGeometryProperties
                     && size.Height >= EditGeometry.MinSide && size.Height <= asked.screen.Height;
             });
 
-    /// <summary>Moved by any amount, a widget that fits its screen stays wholly on it.</summary>
+    /// <summary>Several widgets on one screen, each wholly on it.</summary>
+    private static Gen<(Size Screen, Rect[] Widgets)> PlacedTogether() =>
+        from screen in Screens()
+        from count in Gen.Choose(1, 6)
+        from widgets in Gen.ArrayOf(
+            from width in Gen.Choose((int)EditGeometry.MinSide, (int)screen.Width / 2)
+            from height in Gen.Choose((int)EditGeometry.MinSide, (int)screen.Height / 2)
+            from x in Gen.Choose(0, (int)(screen.Width - width))
+            from y in Gen.Choose(0, (int)(screen.Height - height))
+            select new Rect(x, y, width, height), count)
+        select (screen, widgets);
+
+    /// <summary>Moved together by any amount — one widget or several — every widget stays wholly on its screen, and
+    /// all take the same step, so the distances between them do not change.</summary>
     [Property(MaxTest = 500)]
-    public Property A_nudge_keeps_the_widget_on_its_screen() =>
+    public Property Widgets_moved_together_stay_on_the_screen() =>
         Prop.ForAll(
-            (from placed in Placed() from move in Moves() select (placed.Screen, placed.Widget, move)).ToArbitrary(),
+            (from placed in PlacedTogether() from move in Moves() select (placed.Screen, placed.Widgets, move)).ToArbitrary(),
             moved =>
             {
-                var at = EditGeometry.Nudge(moved.Widget, moved.move, moved.Screen);
-                return Inside(new Rect(at, moved.Widget.Size), moved.Screen);
+                var by = EditGeometry.MoveAll(moved.Widgets, moved.move, moved.Screen);
+                return moved.Widgets.All(widget => Inside(Rect.Offset(widget, by), moved.Screen));
+            });
+
+    /// <summary>A rectangle drawn on the screen catches exactly the widgets it touches.</summary>
+    [Property(MaxTest = 300)]
+    public Property A_drawn_rectangle_catches_what_it_touches() =>
+        Prop.ForAll(
+            (from placed in PlacedTogether() from band in Placed() select (placed.Widgets, band.Widget)).ToArbitrary(),
+            drawn =>
+            {
+                var caught = EditGeometry.Touching(drawn.Widgets, drawn.Widget);
+                return Enumerable.Range(0, drawn.Widgets.Length)
+                    .All(i => caught.Contains(i) == drawn.Widgets[i].IntersectsWith(drawn.Widget));
             });
 
     /// <summary>Pulled by any corner, in any direction, a widget stays on its screen, no side goes under the

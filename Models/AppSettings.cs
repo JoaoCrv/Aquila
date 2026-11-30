@@ -110,4 +110,28 @@ public class AppSettings
     public string? EditorPanelScreen { get; set; }
     public double EditorPanelLeft { get; set; } = double.NaN;
     public double EditorPanelTop { get; set; } = double.NaN;
+
+    /// <summary>The page each screen shows, by the screen's key and the page's file name, so the desktop opens where it
+    /// was. A screen not named here — or naming a page it no longer has — shows its first page. Here and not in the
+    /// pages: which page is showing belongs to this machine's screens, and a shared page must not bring it.</summary>
+    public Dictionary<string, string> ShowingPages { get; set; } = [];
+
+    /// <summary>Which screens turn their pages by themselves, and how often, by the screen's key. A screen not named
+    /// here does not turn. Of this machine, like the page on show.</summary>
+    public Dictionary<string, ScreenRotation> PageRotation { get; set; } = [];
+}
+
+/// <summary>One screen's pages turning on their own: on or off, and every so many seconds — kept while off, so turning
+/// it on again brings back the interval chosen.</summary>
+public class ScreenRotation
+{
+    public const int LeastSeconds = 5;
+    public const int MostSeconds = 3600;
+
+    public bool Rotate { get; set; }
+    public int Seconds { get; set; } = 30;
+
+    /// <summary>The interval, held between a few seconds and an hour: the file is the user's to edit.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public TimeSpan Every => TimeSpan.FromSeconds(Math.Clamp(Seconds, LeastSeconds, MostSeconds));
 }

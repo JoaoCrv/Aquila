@@ -48,9 +48,23 @@ public static class EditGeometry
         new(Math.Clamp(Finite(at.X), 0, Math.Max(0, screen.Width - size.Width)),
             Math.Clamp(Finite(at.Y), 0, Math.Max(0, screen.Height - size.Height)));
 
-    /// <summary>A widget moved by the arrow keys, held on its screen as a drag is.</summary>
-    public static Point Nudge(Rect widget, Vector by, Size screen) =>
-        ClampPosition(widget.TopLeft + by, widget.Size, screen);
+    /// <summary>
+    /// How far widgets moved together — dragged, or by the arrow keys — really go: the step is cut so the box around
+    /// them all stays on their screen, and every one of them takes the same, so the distances between them never
+    /// change. One widget is a set of one.
+    /// </summary>
+    public static Vector MoveAll(IReadOnlyList<Rect> widgets, Vector by, Size screen)
+    {
+        if (widgets.Count == 0) return default;
+
+        var all = widgets.Aggregate(Rect.Union);
+        return ClampPosition(all.TopLeft + by, all.Size, screen) - all.TopLeft;
+    }
+
+    /// <summary>Which widgets a rectangle drawn on the screen touches — as in a file explorer, touching is enough, so
+    /// a rectangle round a card catches its backdrop and everything on it.</summary>
+    public static IReadOnlyList<int> Touching(IReadOnlyList<Rect> widgets, Rect band) =>
+        [.. Enumerable.Range(0, widgets.Count).Where(i => widgets[i].IntersectsWith(band))];
 
     /// <summary>
     /// A widget resized by one corner, the pointer having moved by <paramref name="moved"/> since the drag began.

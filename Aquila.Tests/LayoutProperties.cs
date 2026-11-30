@@ -27,28 +27,21 @@ public sealed class LayoutProperties
         var text = "[" + string.Join(",", elements) + "]";
 
         var (widgets, unread) = DesktopLayoutService.Parse(text);
-        var (widgetsAgain, unreadAgain) = DesktopLayoutService.Parse(DesktopLayoutService.Write(widgets, unread));
+        var again = SavedAndRead(widgets, unread);
 
         return widgets.Count == known % 4
             && unread.Count == futures.Length
-            && widgetsAgain.Count == widgets.Count
-            && unreadAgain.Count == unread.Count
-            && unread.Zip(unreadAgain).All(pair => JsonNode.DeepEquals(JsonNode.Parse(pair.First), JsonNode.Parse(pair.Second)));
+            && again.Widgets.Count == widgets.Count
+            && again.Unread.Count == unread.Count
+            && unread.Zip(again.Unread).All(pair => JsonNode.DeepEquals(JsonNode.Parse(pair.First), JsonNode.Parse(pair.Second)));
     }
 
-    /// <summary>With nothing unread, the layout is written exactly as it always was: the change costs nobody whose
-    /// layout this build fully understands.</summary>
-    [Fact]
-    public void A_layout_read_in_full_is_written_as_before()
-    {
-        var (widgets, unread) = DesktopLayoutService.Parse("""[ { "Kind": "Clock" }, { "Kind": "Text" } ]""");
+    /// <summary>What a save gives back: the widgets written to a page and read again.</summary>
+    private static WidgetPage SavedAndRead(List<DesktopWidgetDefinition> widgets, List<string> unread) =>
+        DesktopLayoutService.ParsePage(DesktopLayoutService.WritePage(new WidgetPage { Widgets = widgets, Unread = unread }));
 
-        Assert.Empty(unread);
-        Assert.Equal(DesktopLayoutService.Serialize(widgets), DesktopLayoutService.Write(widgets, unread));
-    }
-
-    /// <summary>A file that is not a layout at all is refused rather than read as empty — the caller then keeps a
-    /// copy of it before anything can write over it.</summary>
+    /// <summary>A file that is not a layout at all is refused rather than read as empty — the caller then starts
+    /// without it and leaves it as it is.</summary>
     [Theory]
     [InlineData("""{ "format": 2, "widgets": [] }""")]
     [InlineData("""[ { "Kind": "Clock" """)]
@@ -88,7 +81,7 @@ public sealed class LayoutProperties
             [ { "Kind": "Chart", "Series": [ { "SensorIdentifier": "/nvme/0/temperature/0", "Label": "System drive" },
                                              { "SensorIdentifier": "/nvme/1/temperature/0" } ] } ]
             """);
-        var (again, _) = DesktopLayoutService.Parse(DesktopLayoutService.Write(widgets, unread));
+        var again = SavedAndRead(widgets, unread).Widgets;
 
         Assert.Equal(["System drive", ""], Assert.Single(again).Series.Select(series => series.Label));
     }
@@ -137,7 +130,7 @@ public sealed class LayoutProperties
     public void A_widget_s_angle_survives_a_save()
     {
         var (widgets, unread) = DesktopLayoutService.Parse("""[ { "Kind": "RadialGauge", "Angle": -45 }, { "Kind": "Chart" } ]""");
-        var (again, _) = DesktopLayoutService.Parse(DesktopLayoutService.Write(widgets, unread));
+        var again = SavedAndRead(widgets, unread).Widgets;
 
         Assert.Equal([-45d, 0d], again.Select(widget => widget.Angle));
     }

@@ -39,7 +39,10 @@ public sealed class TrayIcon : ITrayNotifier, IDisposable
         // A WPF menu rather than the WinForms ContextMenuStrip it replaced, so it wears the theme — see
         // TrayMenu. No ContextMenuStrip is attached to the icon, so a right click does nothing until the
         // handler below opens ours.
-        _menu = new TrayMenu(_mainWindow.Open, EditWidgets, InstallUpdate, Exit);
+        _menu = new TrayMenu(_mainWindow.Open, EditWidgets,
+            () => _services.GetService<DesktopWidgetService>()?.TurningScreens() ?? [],
+            screen => _services.GetService<DesktopWidgetService>()?.NextPage(screen),
+            InstallUpdate, Exit);
 
         _icon = new System.Windows.Forms.NotifyIcon
         {

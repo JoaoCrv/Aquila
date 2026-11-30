@@ -8,7 +8,11 @@ public static class AquilaPaths
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Aquila");
 
     public static string Settings => Path.Combine(Root, "settings.json");
+    /// <summary>The layout before pages: read once, to make the first pages, and never written again.</summary>
     public static string Widgets  => Path.Combine(Root, "widgets.json");
+
+    /// <summary>The desktop's widgets, one JSON file per page (<see cref="Models.WidgetPage"/>).</summary>
+    public static string Pages    => Path.Combine(Root, "pages");
     public static string Logs     => Path.Combine(Root, "logs");
 
     /// <summary>Where the user's own presets live, one JSON file each. Themes are not here on purpose:

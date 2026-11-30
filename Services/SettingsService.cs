@@ -12,11 +12,16 @@ public class SettingsService(ILogger<SettingsService> logger)
     /// NaN until it has one (<see cref="AppSettings.WindowLeft"/> and the rest), and the default options refuse to
     /// write it. On a fresh install that refused EVERY save until a window had been moved — the first run's answers,
     /// the PawnIO question, any setting changed — found on a clean VM (2026-11-13, "Failed to save settings").
+    ///
+    /// Comments and a comma after the last field are accepted on reading, as in a page file: the file is the user's
+    /// to edit, and neither changes what it says.
     /// </summary>
     private static readonly JsonSerializerOptions _json = new()
     {
         WriteIndented = true,
         NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
     };
 
     /// <summary>The settings as the file holds them.</summary>
@@ -48,7 +53,13 @@ public class SettingsService(ILogger<SettingsService> logger)
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to load settings, using defaults");
+            // Defaults for this run, but the file is kept first: the next save writes over it, and a comma missed while
+            // editing it by hand would cost every setting it held (2026-11-24).
+            var kept = Path.ChangeExtension(AquilaPaths.Settings, ".unreadable.json");
+            try { File.Copy(AquilaPaths.Settings, kept, overwrite: true); }
+            catch (Exception copy) { _logger.LogWarning(copy, "Could not keep the unreadable settings"); }
+
+            _logger.LogWarning(ex, "Failed to load settings, using defaults; the file is kept as {File}", kept);
             Current = new();
         }
     }

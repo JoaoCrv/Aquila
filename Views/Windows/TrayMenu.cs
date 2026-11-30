@@ -26,6 +26,12 @@ internal sealed class TrayMenu
     private readonly WpfControls.MenuItem _update;
     private readonly WpfControls.Separator _updateRule;
 
+    // Next page, and what it needs: which screens have pages to turn, asked as the menu opens, and the turning itself.
+    private readonly WpfControls.MenuItem _nextPage;
+    private readonly Func<IReadOnlyList<(string Key, string Label)>> _turning;
+    private readonly Action<string> _next;
+    private string? _onlyScreen;
+
     /// <summary>
     /// A one-pixel transparent window that exists only to be in the foreground while the menu is open.
     ///
@@ -37,14 +43,27 @@ internal sealed class TrayMenu
     /// </summary>
     private Window? _anchor;
 
-    public TrayMenu(Action open, Action editWidgets, Action installUpdate, Action exit)
+    public TrayMenu(Action open, Action editWidgets, Func<IReadOnlyList<(string Key, string Label)>> turning,
+        Action<string> next, Action installUpdate, Action exit)
     {
+        _turning = turning;
+        _next = next;
+
         _menu.Items.Add(Item("Open Aquila", SymbolRegular.Home24, open));
 
         // The tray is where someone running Aquila hidden actually lives, and arranging widgets is the one
         // thing they would otherwise have to open the whole window to reach — only to have it minimise
         // itself again a second later, because you cannot edit a desktop you cannot see.
         _menu.Items.Add(Item("Edit widgets on the desktop", SymbolRegular.Edit24, editWidgets));
+
+        // Only while a screen has two pages or more: with one there is nothing next. A screen of its own opens from it
+        // when more than one has pages to turn, so its own clicks come through here too — they are left to their item.
+        _nextPage = new WpfControls.MenuItem { Header = "Next page", Icon = new SymbolIcon { Symbol = SymbolRegular.ArrowNext24 } };
+        _nextPage.Click += (_, e) =>
+        {
+            if (e.OriginalSource == _nextPage && _onlyScreen is { } screen) Run(() => _next(screen));
+        };
+        _menu.Items.Add(_nextPage);
 
         // Hidden until there is one. An entry that is present but does nothing teaches people to ignore
         // the menu, and the badge on the icon already says when to look. The rule above it travels with
@@ -72,6 +91,8 @@ internal sealed class TrayMenu
     /// anywhere else closes it.</summary>
     public void Open()
     {
+        ShowNextPage();
+
         _anchor ??= CreateAnchor();
         _anchor.Show();
         _anchor.Activate();
@@ -96,14 +117,29 @@ internal sealed class TrayMenu
             Icon = new SymbolIcon { Symbol = icon },
         };
 
-        item.Click += (_, _) =>
-        {
-            _menu.IsOpen = false;
-            _anchor?.Hide();
-            _menu.Dispatcher.BeginInvoke(action);
-        };
-
+        item.Click += (_, _) => Run(action);
         return item;
+    }
+
+    private void Run(Action action)
+    {
+        _menu.IsOpen = false;
+        _anchor?.Hide();
+        _menu.Dispatcher.BeginInvoke(action);
+    }
+
+    /// <summary>Next page as things are now — pages come and go while the menu is closed: one entry for one screen, a
+    /// screen each for more, nothing for none.</summary>
+    private void ShowNextPage()
+    {
+        var screens = _turning();
+        _onlyScreen = screens.Count == 1 ? screens[0].Key : null;
+        _nextPage.Visibility = screens.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        _nextPage.Items.Clear();
+        if (screens.Count > 1)
+            foreach (var (key, label) in screens)
+                _nextPage.Items.Add(Item(label, SymbolRegular.Desktop24, () => _next(key)));
     }
 
     private static Window CreateAnchor() => new()

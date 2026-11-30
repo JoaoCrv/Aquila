@@ -290,6 +290,9 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
     {
         OnPropertyChanged(nameof(ShowsWidgetView));
         OnPropertyChanged(nameof(ShowsPresetView));
+        OnPropertyChanged(nameof(ShowsManyView));
+        OnPropertyChanged(nameof(ShowsWidgetHeader));
+        OnPropertyChanged(nameof(HasSelection));
         NotifyHeader();
     }
 
@@ -511,7 +514,12 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
     [RelayCommand]
     private void ChoosePreset(Preset? preset)
     {
-        if (preset is not null) SelectedPreset = preset;
+        if (preset is null) return;
+
+        // Several: written into each by the host; here it only marks the row. With one, the preset's own setter writes it.
+        if (ShowsManyView) WearByAll?.Invoke(preset);
+        SelectedPreset = preset;
+        OnPropertyChanged(nameof(PresetRows));
     }
 
     /// <summary>
@@ -1201,6 +1209,51 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
 
     /// <summary>Only a drawn widget has a screen to leave, and only with another screen to go to.</summary>
     public bool CanChooseScreen => SelectedScreen is not null && Screens.Count > 1;
+
+    /// <summary>The pages of the widget's screen, and moving it to one — the host's, like the screens.</summary>
+    public Func<DesktopWidgetDefinition, IReadOnlyList<DesktopWidgetService.PageTab>>? PageList { get; set; }
+    public Action<DesktopWidgetDefinition, string>? MoveToPage { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPages))]
+    private IReadOnlyList<DesktopWidgetService.PageTab> _pages = [];
+
+    [ObservableProperty] private DesktopWidgetService.PageTab? _selectedPage;
+
+    /// <summary>A page chosen moves the widget there; on one not on show, it leaves the desktop and the panel with it.
+    /// </summary>
+    partial void OnSelectedPageChanged(DesktopWidgetService.PageTab? value)
+    {
+        if (!_loaded || value is null) return;
+
+        if (_target is not null && value.File != _target.Page) MoveToPage?.Invoke(_target, value.File);
+        else if (ShowsManyView) MoveAllToPage?.Invoke(value.File);
+    }
+
+    /// <summary>The Page card is there only with another page to go to: with one, there is nothing to choose.</summary>
+    public bool HasPages => Pages.Count > 1;
+
+    /// <summary>The folders of the widget's page, and putting the widgets chosen in one — the host's, like the pages.
+    /// </summary>
+    public Func<DesktopWidgetDefinition, IReadOnlyList<string>>? GroupList { get; set; }
+    public Action<string>? PutInGroup { get; set; }
+
+    [ObservableProperty] private IReadOnlyList<string> _groupNames = [];
+
+    /// <summary>The folder the widgets chosen are in — empty for none, or for several in different ones. A name picked
+    /// or typed puts them all in it: one the page has, or a new one; and with a whole folder chosen, typing renames it.
+    /// </summary>
+    [ObservableProperty] private string _groupName = string.Empty;
+
+    partial void OnGroupNameChanged(string value)
+    {
+        if (!_loaded) return;
+        PutInGroup?.Invoke(value.Trim());
+        CanUngroup = value.Trim().Length > 0;
+    }
+
+    /// <summary>Whether any widget chosen is in a folder — what the header's Ungroup has to take them out of.</summary>
+    [ObservableProperty] private bool _canUngroup;
 
     [ObservableProperty] private double _widgetWidth = 170;
     [ObservableProperty] private double _widgetHeight = 190;
@@ -1922,7 +1975,10 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
 
     /// <summary>The heading: the widget, or in the preset view the preset — whose name box stands in its place
     /// there, so this is what a built-in, which cannot be renamed, still reads.</summary>
-    public string PanelTitle => EditingPreset ? SelectedPreset?.Name ?? "Preset" : WidgetName;
+    public string PanelTitle =>
+        EditingPreset ? SelectedPreset?.Name ?? "Preset"
+        : ShowsManyView ? $"{ManyCount} widgets"
+        : WidgetName;
 
     /// <summary>Where the screen a widget is drawn on is named. Supplied by the host, which owns the screens;
     /// null for a widget drawn nowhere.</summary>
@@ -1936,6 +1992,7 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
     public string PanelSubtitle =>
         EditingPreset
             ? $"Preset · {WornBy.ToLowerInvariant()}{(IsDefaultPreset ? " · default for new widgets" : string.Empty)}"
+        : ShowsManyView ? $"Chosen together · {_manyScreen ?? "Not drawn"}"
         : _target is null ? string.Empty
         : string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"{SelectedKind?.Name} · {ScreenOf?.Invoke(_target) ?? "Not drawn"} · {Math.Round(WidgetWidth)} × {Math.Round(WidgetHeight)}");
@@ -1958,6 +2015,7 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
     /// <summary>The keys the panel answers to, at its foot — the only place they are written down.</summary>
     public string Footer =>
         EditingPreset ? $"Esc goes back to {WidgetName}"
+        : ShowsManyView ? "Arrows move them all · Del removes them · Ctrl+D duplicates · Esc lets go"
         : IsGalleryOpen ? "Previews use this widget's own readings and preset"
         : "Arrows nudge · Shift+arrows by 10 · Del removes · Esc closes";
 
@@ -2000,10 +2058,56 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
         _loaded = false;
         EditingPreset = false;
         _target = null;
+        ManyCount = 0;
         Chosen.Clear();
         IsGalleryOpen = false;
         OnPropertyChanged(nameof(HasTarget));
         NotifyView();
+    }
+
+    // --- Several widgets chosen together (docs/selecao-e-pastas) ---
+
+    /// <summary>How many widgets the panel is about when it is several; nought otherwise.</summary>
+    [ObservableProperty] private int _manyCount;
+
+    partial void OnManyCountChanged(int value) => NotifyView();
+
+    /// <summary>The view of several: what suits them all, and nothing that does not.</summary>
+    public bool ShowsManyView => ManyCount > 1;
+
+    /// <summary>Whether the panel is about anything — one widget, its preset, or several.</summary>
+    public bool HasSelection => HasTarget || ShowsManyView;
+
+    /// <summary>The header of a widget's view — its path, its name, Duplicate and Remove — which several share.</summary>
+    public bool ShowsWidgetHeader => ShowsWidgetView || ShowsManyView;
+
+    /// <summary>The preset worn by them all, and the page they all go to — the host's, which owns the widgets.</summary>
+    public Action<Preset>? WearByAll { get; set; }
+    public Action<string>? MoveAllToPage { get; set; }
+
+    private string? _manyScreen;
+
+    /// <summary>
+    /// Points the panel at several widgets chosen together. Only what suits them all is offered: the preset they wear
+    /// — chosen when they all wear one — and the page they are on, beside Duplicate and Remove in the header. Size,
+    /// kind, readings and layer are asked of one widget at a time: resizing a set is what #40 put off, perhaps for
+    /// ever, since a dial's number is a size in pixels and its arc's thickness the preset's.
+    /// </summary>
+    public void LoadMany(IReadOnlyList<DesktopWidgetDefinition> widgets)
+    {
+        Clear();
+
+        var worn = widgets.Select(w => presets.For(w.Preset)).Distinct().ToList();
+        SelectedPreset = worn.Count == 1 ? worn[0] : null;
+        Pages = PageList?.Invoke(widgets[0]) ?? [];
+        SelectedPage = Pages.FirstOrDefault(page => page.File == widgets[0].Page);
+        GroupNames = GroupList?.Invoke(widgets[0]) ?? [];
+        GroupName = widgets.Select(w => w.Group).Distinct().Count() == 1 ? widgets[0].Group : string.Empty;
+        CanUngroup = widgets.Any(w => w.Group.Length > 0);
+        _manyScreen = ScreenOf?.Invoke(widgets[0]);
+        ManyCount = widgets.Count;
+        _loaded = true;
+        OnPropertyChanged(nameof(PresetRows));
     }
 
 
@@ -2027,6 +2131,7 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
         // WHOLE form into _target — which has already been switched to the new widget while the form still
         // holds the old one's. Clicking a second widget turned it into a copy of the first, and saved it.
         _loaded = false;
+        ManyCount = 0;
 
         var hardware = state.Hardware;
 
@@ -2071,6 +2176,11 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
         Layer = target.ZIndex;
         Screens = ScreenList?.Invoke() ?? [];
         SelectedScreen = Screens.FirstOrDefault(screen => screen.Key == ScreenKeyOf?.Invoke(target));
+        Pages = PageList?.Invoke(target) ?? [];
+        SelectedPage = Pages.FirstOrDefault(page => page.File == target.Page);
+        GroupNames = GroupList?.Invoke(target) ?? [];
+        GroupName = target.Group;
+        CanUngroup = target.Group.Length > 0;
 
         // The form is filled from the definition itself, so "default" is defined in exactly one place. As the kind it is
         // shown as: an old chart is the Chart here, which before fell through to the first kind, the dial.
