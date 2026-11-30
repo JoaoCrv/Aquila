@@ -23,7 +23,7 @@ Serilog.Extensions.Hosting 10.0.0
 Serilog.Extensions.Logging 10.0.0
   Authors: Microsoft,Serilog Contributors
   https://github.com/serilog/serilog-extensions-logging
-Serilog.Sinks.File 6.0.0
+Serilog.Sinks.File 7.0.0
   Authors: Serilog Contributors
   https://github.com/serilog/serilog-sinks-file
 
@@ -33,85 +33,85 @@ MIT (54 packages)
 CommunityToolkit.Mvvm 8.4.2
   (c) .NET Foundation and Contributors. All rights reserved.
   https://github.com/CommunityToolkit/dotnet
-Microsoft.Extensions.Configuration 10.0.14
+Microsoft.Extensions.Configuration 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Configuration.Abstractions 10.0.14
+Microsoft.Extensions.Configuration.Abstractions 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Configuration.Binder 10.0.14
+Microsoft.Extensions.Configuration.Binder 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Configuration.CommandLine 10.0.14
+Microsoft.Extensions.Configuration.CommandLine 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Configuration.EnvironmentVariables 10.0.14
+Microsoft.Extensions.Configuration.EnvironmentVariables 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Configuration.FileExtensions 10.0.14
+Microsoft.Extensions.Configuration.FileExtensions 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Configuration.Json 10.0.14
+Microsoft.Extensions.Configuration.Json 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Configuration.UserSecrets 10.0.14
+Microsoft.Extensions.Configuration.UserSecrets 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.DependencyInjection 10.0.14
+Microsoft.Extensions.DependencyInjection 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.DependencyInjection.Abstractions 10.0.14
+Microsoft.Extensions.DependencyInjection.Abstractions 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Diagnostics 10.0.14
+Microsoft.Extensions.Diagnostics 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Diagnostics.Abstractions 10.0.14
+Microsoft.Extensions.Diagnostics.Abstractions 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.FileProviders.Abstractions 10.0.14
+Microsoft.Extensions.FileProviders.Abstractions 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.FileProviders.Physical 10.0.14
+Microsoft.Extensions.FileProviders.Physical 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.FileSystemGlobbing 10.0.14
+Microsoft.Extensions.FileSystemGlobbing 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Hosting 10.0.14
+Microsoft.Extensions.Hosting 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Hosting.Abstractions 10.0.14
+Microsoft.Extensions.Hosting.Abstractions 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Logging 10.0.14
+Microsoft.Extensions.Logging 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Logging.Abstractions 10.0.14
+Microsoft.Extensions.Logging.Abstractions 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Logging.Configuration 10.0.14
+Microsoft.Extensions.Logging.Configuration 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Logging.Console 10.0.14
+Microsoft.Extensions.Logging.Console 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Logging.Debug 10.0.14
+Microsoft.Extensions.Logging.Debug 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Logging.EventLog 10.0.14
+Microsoft.Extensions.Logging.EventLog 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Logging.EventSource 10.0.14
+Microsoft.Extensions.Logging.EventSource 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Options 10.0.14
+Microsoft.Extensions.Options 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Options.ConfigurationExtensions 10.0.14
+Microsoft.Extensions.Options.ConfigurationExtensions 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-Microsoft.Extensions.Primitives 10.0.14
+Microsoft.Extensions.Primitives 10.0.15
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
 Mono.Posix.NETStandard 1.0.0
@@ -126,7 +126,7 @@ System.IO.Ports 10.0.3
 System.Management 10.0.2
   © Microsoft Corporation. All rights reserved.
   https://dot.net/
-TaskScheduler 2.12.1
+TaskScheduler 2.12.2
   Copyright © 2002-2025
   https://github.com/dahall/taskscheduler
 Velopack 1.2.161
@@ -842,7 +842,7 @@ SOFTWARE.
 END OF Sergio0694/ComputeSharp NOTICES AND INFORMATION
 
 -------------------------------------------------------------------------------
-Carried by: Microsoft.Extensions.Configuration 10.0.14, Microsoft.Extensions.Configuration.Abstractions 10.0.14, Microsoft.Extensions.Configuration.Binder 10.0.14, Microsoft.Extensions.Configuration.CommandLine 10.0.14, Microsoft.Extensions.Configuration.EnvironmentVariables 10.0.14, Microsoft.Extensions.Configuration.FileExtensions 10.0.14, Microsoft.Extensions.Configuration.Json 10.0.14, Microsoft.Extensions.Configuration.UserSecrets 10.0.14, Microsoft.Extensions.DependencyInjection 10.0.14, Microsoft.Extensions.DependencyInjection.Abstractions 10.0.14, Microsoft.Extensions.Diagnostics 10.0.14, Microsoft.Extensions.Diagnostics.Abstractions 10.0.14, Microsoft.Extensions.FileProviders.Abstractions 10.0.14, Microsoft.Extensions.FileProviders.Physical 10.0.14, Microsoft.Extensions.FileSystemGlobbing 10.0.14, Microsoft.Extensions.Hosting 10.0.14, Microsoft.Extensions.Hosting.Abstractions 10.0.14, Microsoft.Extensions.Logging 10.0.14, Microsoft.Extensions.Logging.Abstractions 10.0.14, Microsoft.Extensions.Logging.Configuration 10.0.14, Microsoft.Extensions.Logging.Console 10.0.14, Microsoft.Extensions.Logging.Debug 10.0.14, Microsoft.Extensions.Logging.EventLog 10.0.14, Microsoft.Extensions.Logging.EventSource 10.0.14, Microsoft.Extensions.Options 10.0.14, Microsoft.Extensions.Options.ConfigurationExtensions 10.0.14, Microsoft.Extensions.Primitives 10.0.14, System.IO.Ports 10.0.3, System.Management 10.0.2, runtime.android-arm.runtime.native.System.IO.Ports 10.0.3, runtime.android-arm64.runtime.native.System.IO.Ports 10.0.3, runtime.android-x64.runtime.native.System.IO.Ports 10.0.3, runtime.android-x86.runtime.native.System.IO.Ports 10.0.3, runtime.linux-arm.runtime.native.System.IO.Ports 10.0.3, runtime.linux-arm64.runtime.native.System.IO.Ports 10.0.3, runtime.linux-bionic-arm64.runtime.native.System.IO.Ports 10.0.3, runtime.linux-bionic-x64.runtime.native.System.IO.Ports 10.0.3, runtime.linux-musl-arm.runtime.native.System.IO.Ports 10.0.3, runtime.linux-musl-arm64.runtime.native.System.IO.Ports 10.0.3, runtime.linux-musl-x64.runtime.native.System.IO.Ports 10.0.3, runtime.linux-x64.runtime.native.System.IO.Ports 10.0.3, runtime.maccatalyst-arm64.runtime.native.System.IO.Ports 10.0.3, runtime.maccatalyst-x64.runtime.native.System.IO.Ports 10.0.3, runtime.native.System.IO.Ports 10.0.3, runtime.osx-arm64.runtime.native.System.IO.Ports 10.0.3, runtime.osx-x64.runtime.native.System.IO.Ports 10.0.3
+Carried by: Microsoft.Extensions.Configuration 10.0.15, Microsoft.Extensions.Configuration.Abstractions 10.0.15, Microsoft.Extensions.Configuration.Binder 10.0.15, Microsoft.Extensions.Configuration.CommandLine 10.0.15, Microsoft.Extensions.Configuration.EnvironmentVariables 10.0.15, Microsoft.Extensions.Configuration.FileExtensions 10.0.15, Microsoft.Extensions.Configuration.Json 10.0.15, Microsoft.Extensions.Configuration.UserSecrets 10.0.15, Microsoft.Extensions.DependencyInjection 10.0.15, Microsoft.Extensions.DependencyInjection.Abstractions 10.0.15, Microsoft.Extensions.Diagnostics 10.0.15, Microsoft.Extensions.Diagnostics.Abstractions 10.0.15, Microsoft.Extensions.FileProviders.Abstractions 10.0.15, Microsoft.Extensions.FileProviders.Physical 10.0.15, Microsoft.Extensions.FileSystemGlobbing 10.0.15, Microsoft.Extensions.Hosting 10.0.15, Microsoft.Extensions.Hosting.Abstractions 10.0.15, Microsoft.Extensions.Logging 10.0.15, Microsoft.Extensions.Logging.Abstractions 10.0.15, Microsoft.Extensions.Logging.Configuration 10.0.15, Microsoft.Extensions.Logging.Console 10.0.15, Microsoft.Extensions.Logging.Debug 10.0.15, Microsoft.Extensions.Logging.EventLog 10.0.15, Microsoft.Extensions.Logging.EventSource 10.0.15, Microsoft.Extensions.Options 10.0.15, Microsoft.Extensions.Options.ConfigurationExtensions 10.0.15, Microsoft.Extensions.Primitives 10.0.15, System.IO.Ports 10.0.3, System.Management 10.0.2, runtime.android-arm.runtime.native.System.IO.Ports 10.0.3, runtime.android-arm64.runtime.native.System.IO.Ports 10.0.3, runtime.android-x64.runtime.native.System.IO.Ports 10.0.3, runtime.android-x86.runtime.native.System.IO.Ports 10.0.3, runtime.linux-arm.runtime.native.System.IO.Ports 10.0.3, runtime.linux-arm64.runtime.native.System.IO.Ports 10.0.3, runtime.linux-bionic-arm64.runtime.native.System.IO.Ports 10.0.3, runtime.linux-bionic-x64.runtime.native.System.IO.Ports 10.0.3, runtime.linux-musl-arm.runtime.native.System.IO.Ports 10.0.3, runtime.linux-musl-arm64.runtime.native.System.IO.Ports 10.0.3, runtime.linux-musl-x64.runtime.native.System.IO.Ports 10.0.3, runtime.linux-x64.runtime.native.System.IO.Ports 10.0.3, runtime.maccatalyst-arm64.runtime.native.System.IO.Ports 10.0.3, runtime.maccatalyst-x64.runtime.native.System.IO.Ports 10.0.3, runtime.native.System.IO.Ports 10.0.3, runtime.osx-arm64.runtime.native.System.IO.Ports 10.0.3, runtime.osx-x64.runtime.native.System.IO.Ports 10.0.3
 -------------------------------------------------------------------------------
 
 .NET Runtime uses third-party libraries or other resources that may be
