@@ -170,7 +170,7 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
     }
 
     private void Sort() =>
-        _presets.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
+        _presets.Sort((a, b) => Helpers.NaturalOrder.Names.Compare(a.Name, b.Name));
 
     /// <summary>
     /// The preset a widget wears, by id — falling back to the base rather than to nothing.

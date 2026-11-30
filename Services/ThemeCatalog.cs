@@ -63,7 +63,7 @@ public sealed class ThemeCatalog(ILogger<ThemeCatalog> logger)
             _themes.Add(manifest);
         }
 
-        _themes.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
+        _themes.Sort((a, b) => Helpers.NaturalOrder.Names.Compare(a.Name, b.Name));
     }
 
     /// <summary>The theme by id, or null for Fluent and for one that is no longer installed.</summary>

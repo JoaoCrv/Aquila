@@ -101,7 +101,7 @@ namespace Aquila.ViewModels.Pages
                 .Select(group => new LhmGroupedSensor
                 {
                     CategoryName = GetCategoryName(group.Key),
-                    Sensors = group.Select(MapSensor).OrderBy(sensor => sensor.Name).ToList(),
+                    Sensors = group.Select(MapSensor).OrderBy(sensor => sensor.Name, Helpers.NaturalOrder.Names).ToList(),
                 })
                 .OrderBy(group => group.CategoryName)
                 .ToList();
