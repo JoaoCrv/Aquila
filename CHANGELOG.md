@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="2.7.0"></a>
+## [2.7.0](https://www.github.com/JoaoCrv/Aquila/releases/tag/v2.7.0) (2026-11-30)
+
+### Features
+
+* **folders:** widgets named together as a group ([c035767](https://www.github.com/JoaoCrv/Aquila/commit/c035767321521f579eb0e2a0706358effadbdc3f))
+* **pages:** each screen shows one page ([62529fe](https://www.github.com/JoaoCrv/Aquila/commit/62529fe17d10ee9b7c431467614af10306df195f))
+* **pages:** pages edited in edit mode ([ceac154](https://www.github.com/JoaoCrv/Aquila/commit/ceac154bddf7c5df39d2defe2a1bf15be62ea2f2))
+* **pages:** pages turn by themselves, or from the tray ([19813af](https://www.github.com/JoaoCrv/Aquila/commit/19813af641c45a89b830e8491232b5b8a08b8981))
+* **pages:** the desktop's widgets saved as pages, one file each ([ade895f](https://www.github.com/JoaoCrv/Aquila/commit/ade895f65dcd73faaafb757ae9de059cf46cd703))
+* **pages:** the Pages page replaces the Widgets page ([5c50338](https://www.github.com/JoaoCrv/Aquila/commit/5c50338b1760f4b0e9a820f3e4a355cb57a11165))
+* **selection:** several widgets chosen and edited together ([f3b62d0](https://www.github.com/JoaoCrv/Aquila/commit/f3b62d04183e9dbcdd1d536dfd239907265d4688))
+
+### Bug Fixes
+
+* **memory:** LHM no longer keeps a day of every sensor's readings ([5ca4c91](https://www.github.com/JoaoCrv/Aquila/commit/5ca4c91ec94b0fd60c1ecfe51e2e69d01bcb53ab))
+* **settings:** an unreadable settings file is kept, not written over ([1d1d89e](https://www.github.com/JoaoCrv/Aquila/commit/1d1d89e1c57d71c79d6542e76e76b00c1d173896))
+
 <a name="2.6.0"></a>
 ## [2.6.0](https://www.github.com/JoaoCrv/Aquila/releases/tag/v2.6.0) (2026-11-15)
 
