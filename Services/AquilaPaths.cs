@@ -15,6 +15,9 @@ public static class AquilaPaths
     public static string Pages    => Path.Combine(Root, "pages");
     public static string Logs     => Path.Combine(Root, "logs");
 
+    /// <summary>Pictures pages use, named by file (<see cref="Pictures"/>).</summary>
+    public static string Assets   => Path.Combine(Root, "assets");
+
     /// <summary>Where the user's own presets live, one JSON file each. Themes are not here on purpose:
     /// those ship inside the app, while presets are meant to be copied, edited and shared.</summary>
 

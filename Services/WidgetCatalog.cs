@@ -137,6 +137,10 @@ public sealed record WidgetKindInfo(
     /// </summary>
     public bool Turns { get; init; }
 
+    /// <summary>Whether this kind takes a picture over its background (<see cref="DesktopWidgetDefinition.Image"/>): the
+    /// Backdrop. A widget that reads something wears its preset's panel.</summary>
+    public bool HasImage { get; init; }
+
     /// <summary>Whether a widget can be made this kind — offered in the gallery and the editor. False only for a kind
     /// kept so that widgets saved as it open exactly as they were (the old two-reading chart, the old Bars).</summary>
     public bool Listed { get; init; } = true;
@@ -229,7 +233,8 @@ public static class WidgetCatalog
             { HasLine = true, Turns = true, Icon = Wpf.Ui.Controls.SymbolRegular.DataTrending24, Summary = ChartSummary, Listed = false },
 
         // Nowhere to put a colour, so MaxSeries is 0 — the first kind that reads nothing at all. Everything
-        // it draws, the widget's own Border already draws: colour, opacity, corners, border. The piece is
+        // it draws, the widget's own Border already draws: colour, opacity, corners, border, and its picture
+        // when it has one (DesktopWidgetService.Frame). The piece is
         // empty on purpose rather than a rectangle of its own, which would be a second one behind the first.
         new(DesktopWidgetKind.Backdrop,
             "Backdrop",
@@ -237,7 +242,7 @@ public static class WidgetCatalog
             240, 160,
             _ => new Grid(),
             SeriesPaint.None)
-            { NeedsReading = false, HasValue = false, HasUnit = false, SitsBehind = true, Icon = Wpf.Ui.Controls.SymbolRegular.SelectObject24, Summary = "A plate behind other widgets" },
+            { NeedsReading = false, HasValue = false, HasUnit = false, SitsBehind = true, HasImage = true, Icon = Wpf.Ui.Controls.SymbolRegular.SelectObject24, Summary = "A plate behind other widgets" },
 
         // One accent property, so it MAY take a reading; NeedsReading false, so it does not have to. It is
         // the first kind where the ceiling and the requirement differ.

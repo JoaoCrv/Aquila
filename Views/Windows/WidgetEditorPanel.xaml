@@ -763,6 +763,23 @@
                                         Text="{Binding ViewModel.Title, UpdateSourceTrigger=PropertyChanged}"/>
                         </StackPanel>
 
+                        <!-- A Backdrop's picture is what it shows, so it is content like a Text's words. Chosen from
+                             anywhere and copied into Documents\Aquila\assets; how it meets the box is in Customize. -->
+                        <StackPanel Margin="0,16,0,0"
+                                    Visibility="{Binding ViewModel.ShowsImage, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Image" Style="{StaticResource FieldLabel}"/>
+                            <DockPanel>
+                                <ui:Button DockPanel.Dock="Right" Margin="6,0,0,0" Icon="{ui:SymbolIcon ImageOff24}"
+                                           ToolTip="Remove the image" AutomationProperties.Name="Remove the image"
+                                           Command="{Binding ViewModel.RemoveImageCommand}"
+                                           Visibility="{Binding ViewModel.HasImage, Converter={StaticResource BoolToVisibility}}"/>
+                                <ui:Button DockPanel.Dock="Right" Margin="8,0,0,0" Icon="{ui:SymbolIcon ImageAdd24}"
+                                           Content="Choose…" Click="OnChooseImage"/>
+                                <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           Text="{Binding ViewModel.ImageLabel}" ToolTip="{Binding ViewModel.ImageLabel}"/>
+                            </DockPanel>
+                        </StackPanel>
+
                         <!-- The words of a Text widget are what it says, so they are content like its title. -->
                         <StackPanel Margin="0,16,0,0">
                             <StackPanel Visibility="{Binding ViewModel.ShowsCaptionOptions, Converter={StaticResource BoolToVisibility}}">
@@ -947,6 +964,28 @@
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               Visibility="{Binding ViewModel.SelectedTab, Converter={StaticResource Match}, ConverterParameter=Customize}">
                     <StackPanel Margin="2,16,12,16">
+                        <!-- How a Backdrop's picture meets its box, and how much of the preset's colour shows through
+                             it. Only with a picture: without one there is nothing to fit. -->
+                        <StackPanel Margin="0,0,0,16"
+                                    Visibility="{Binding ViewModel.HasImage, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Image" Style="{StaticResource Section}"/>
+                            <ui:CardControl Style="{StaticResource Row}" Header="Fit" Icon="{ui:SymbolIcon ScaleFill24}">
+                                <ComboBox MinWidth="160" ItemsSource="{Binding ViewModel.ImageFits}"
+                                          SelectedItem="{Binding ViewModel.SelectedImageFit}"/>
+                            </ui:CardControl>
+                            <ui:CardControl Style="{StaticResource Row}" Icon="{ui:SymbolIcon CircleHalfFill24}">
+                                <ui:CardControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="Opacity"/>
+                                        <TextBlock Style="{StaticResource SettingHint}"
+                                                   Text="The preset's background shows through the image."/>
+                                    </StackPanel>
+                                </ui:CardControl.Header>
+                                <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
+                                                      Value="{Binding ViewModel.ImageOpacity}"/>
+                            </ui:CardControl>
+                        </StackPanel>
+
                         <!-- First of the kind's options, because it is about the shape the widget takes:
                              having picked bars, the next thing to say is which way they run — then where their
                              words go, and what they draw besides their readings (docs/widget-barras). -->

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows.Media;
 using Aquila.Helpers;
 using Aquila.Models;
@@ -1687,6 +1688,44 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
     /// <summary>The time window, for bars: only while they hold a peak, which is all it is for there.</summary>
     public bool ShowsBarWindow => ShowsDirection && PeakShown;
 
+    // --- A Backdrop's picture (docs/paginas-passo-2, phase 1) ---
+
+    /// <summary>The picture's file name in assets, or empty.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasImage), nameof(ImageLabel))]
+    private string _image = string.Empty;
+
+    partial void OnImageChanged(string value) => Apply();
+
+    [ObservableProperty] private ImageFit _selectedImageFit;
+
+    partial void OnSelectedImageFitChanged(ImageFit value) => Apply();
+
+    public IReadOnlyList<ImageFit> ImageFits { get; } = Enum.GetValues<ImageFit>();
+
+    /// <summary>In percent, as every opacity in the panel.</summary>
+    [ObservableProperty] private double _imageOpacity = 100;
+
+    partial void OnImageOpacityChanged(double value) => Apply();
+
+    public bool ShowsImage => SelectedKind?.HasImage == true;
+
+    /// <summary>Whether there is a picture to fit: the Customize section shows only then.</summary>
+    public bool HasImage => ShowsImage && Image.Length > 0;
+
+    /// <summary>What the Image field says: none, the file's name, or that the file is not in assets.</summary>
+    public string ImageLabel =>
+        Image.Length == 0 ? "None"
+        : Pictures.IsName(Image) && File.Exists(Pictures.PathOf(Image)) ? Image
+        : $"{Image} (file not found)";
+
+    /// <summary>Brings a chosen file into assets and puts it on the Backdrop. What the file system throws, the caller
+    /// reports.</summary>
+    public void UseImage(string path) => Image = Pictures.Bring(path);
+
+    [RelayCommand]
+    private void RemoveImage() => Image = string.Empty;
+
     /// <summary>Where a chart writes its readings' numbers — or nowhere.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsReadingNames))]
@@ -1913,6 +1952,9 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
         _target.ShowUnit = UnitShown;
         _target.BarDirection = BarDirection;
         _target.Angle = FigureAngle;
+        _target.Image = Image;
+        _target.ImageFit = SelectedImageFit;
+        _target.ImageOpacity = ImageOpacity / 100;
 
         _target.PointCount = (int)PointCount;
         _target.Scale = SelectedScale;
@@ -2241,6 +2283,9 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
         UnitShown = source.ShowUnit;
         BarDirection = source.BarDirection;
         FigureAngle = source.Angle;
+        Image = source.Image;
+        SelectedImageFit = source.ImageFit;
+        ImageOpacity = source.ImageOpacity * 100;
 
         PointCount = source.PointCount;
         SelectedScale = source.Scale;

@@ -2368,7 +2368,13 @@ public sealed class DesktopWidgetService
     /// </summary>
     private static void Frame(Border border, DesktopWidgetDefinition definition, Preset preset, double scale)
     {
-        border.Background = HexBrush.From(preset.Background.Color, preset.Background.Opacity);
+        // A Backdrop's picture lies over the preset's colour, inside the outline: the background is what WPF draws there.
+        var colour = HexBrush.From(preset.Background.Color, preset.Background.Opacity);
+        var inside = Math.Max(0, preset.Border.Thickness * scale * 2);
+        var box = new Size(Math.Max(0, definition.Width - inside), Math.Max(0, definition.Height - inside));
+        border.Background = PictureFor(border, definition, box) is { } picture
+            ? Pictures.Over(colour, picture, box, definition.ImageFit, definition.ImageOpacity)
+            : colour;
         border.BorderBrush = HexBrush.From(preset.Border.Color, preset.Border.Opacity);
         border.BorderThickness = new Thickness(preset.Border.Thickness * scale);
         border.CornerRadius = new CornerRadius(preset.Border.CornerRadius * scale);
@@ -2411,6 +2417,35 @@ public sealed class DesktopWidgetService
 
         tile.FigureScale = scale;
     }
+
+    /// <summary>
+    /// The widget's picture, read for its box and kept on the element — read again only when it no longer suits:
+    /// another file, or a box that has outgrown it or shrunk to under half of it. A resize re-dresses at every step,
+    /// and reading a photo at each would stall the drag.
+    /// </summary>
+    private static System.Windows.Media.Imaging.BitmapSource? PictureFor(Border border, DesktopWidgetDefinition definition,
+        Size box)
+    {
+        if (definition.Image.Length == 0 || box.Width <= 0 || box.Height <= 0)
+        {
+            border.ClearValue(PictureProperty);
+            return null;
+        }
+
+        var dpi = VisualTreeHelper.GetDpi(border).DpiScaleX;
+        if (border.GetValue(PictureProperty) is Pictures.Read kept && kept.Name == definition.Image)
+        {
+            var width = Pictures.WidthFor(kept.Original, box, definition.ImageFit, dpi);
+            if (kept.Picture.PixelWidth >= width && kept.Picture.PixelWidth <= 2 * width) return kept.Picture;
+        }
+
+        var read = Pictures.Load(definition.Image, original => Pictures.WidthFor(original, box, definition.ImageFit, dpi));
+        border.SetValue(PictureProperty, read);
+        return read?.Picture;
+    }
+
+    private static readonly DependencyProperty PictureProperty =
+        DependencyProperty.RegisterAttached("Picture", typeof(Pictures.Read), typeof(DesktopWidgetService));
 
     /// <summary>
     /// Dresses a piece from the preset. Each section is matched structurally — a piece that is not a dial

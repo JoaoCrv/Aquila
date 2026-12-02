@@ -414,6 +414,33 @@ public partial class WidgetEditorPanel : Wpf.Ui.Controls.FluentWindow
     }
 
     /// <summary>
+    /// Puts a picture on a Backdrop: chosen from anywhere, and copied into Documents\Aquila\assets so the page keeps
+    /// only its name (<see cref="Aquila.Services.Pictures.Bring"/>).
+    /// </summary>
+    private async void OnChooseImage(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Choose an image",
+            Filter = "Images (*.png, *.jpg)|*.png;*.jpg;*.jpeg",
+            Multiselect = false,
+            CheckFileExists = true,
+        };
+
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            ViewModel.UseImage(dialog.FileName);
+        }
+        catch (Exception ex)
+        {
+            await Aquila.Services.Dialogs.Tell(
+                "Choose an image", $"The image could not be copied to Aquila's assets folder. {ex.Message}", this);
+        }
+    }
+
+    /// <summary>
     /// Opens one ramp row's menu.
     ///
     /// The menu takes the ROW's data context, not the window's. Every entry in it acts on that one ramp,

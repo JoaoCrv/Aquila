@@ -211,6 +211,20 @@ public enum BarLayout
     Above,
 }
 
+/// <summary>How a Backdrop's picture meets its box, in the words Windows uses for a wallpaper. Persisted by name.
+/// </summary>
+public enum ImageFit
+{
+    /// <summary>Covers the box, cut at the long sides.</summary>
+    Fill,
+
+    /// <summary>Whole, inside the box; the preset's colour shows round it.</summary>
+    Fit,
+
+    /// <summary>Pulled to the box's shape.</summary>
+    Stretch,
+}
+
 /// <summary>
 /// One persisted desktop widget (#24): which piece, which sensor, and where it sits. Stored as data
 /// rather than code so the layout survives restarts and, later, so the pin-from-Explorer flow can create
@@ -321,6 +335,16 @@ public class DesktopWidgetDefinition
     public double Angle { get; set; }
 
     public string Text { get; set; } = string.Empty;
+
+    /// <summary>A Backdrop's picture: a file name in <c>Documents\Aquila\assets</c>, never a path, so a page copied to
+    /// another computer with its assets finds it, and nothing a page says can point elsewhere. Empty when absent.
+    /// </summary>
+    public string Image { get; set; } = string.Empty;
+
+    public ImageFit ImageFit { get; set; }
+
+    /// <summary>Over the preset's colour, which shows through it.</summary>
+    public double ImageOpacity { get; set; } = 1;
 
     /// <summary>What a Clock widget shows. Which of time or date is content; how big it is drawn is not.</summary>
     public ClockFormat ClockFormat { get; set; } = ClockFormat.Time;
