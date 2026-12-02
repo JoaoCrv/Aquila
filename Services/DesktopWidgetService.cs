@@ -1930,31 +1930,52 @@ public sealed class DesktopWidgetService
     }
 
     /// <summary>
-    /// Reaching for a widget on the desktop selects it — alone, unless it is chosen already, so that a press on one of
-    /// several drags them all. With Ctrl it joins those chosen, or leaves them; one on another screen starts again,
-    /// since a selection lives on one screen. An element with no definition behind it is one a rebuild has already
-    /// replaced, and is ignored: the selection stays on what is really there.
+    /// Reaching for a widget on the desktop selects what it reaches (<see cref="Reach"/>) — unless it is chosen
+    /// already, so that a press on one of several drags them all. With Ctrl that joins those chosen, or the widget
+    /// leaves them; one on another screen starts again, since a selection lives on one screen. An element with no
+    /// definition behind it is one a rebuild has already replaced, and is ignored: the selection stays on what is
+    /// really there.
     /// </summary>
     private void OnWidgetPressed(UIElement element, bool toggle)
     {
         if (_panel is null || !_byElement.TryGetValue(element, out var definition)) return;
 
+        _pressedWasChosen = _selection.Contains(definition);
         if (!toggle)
         {
-            if (!_selection.Contains(definition)) Select(definition);
+            if (!_pressedWasChosen) SetSelection(Reach(definition));
         }
-        else if (_selection.Contains(definition)) SetSelection([.. _selection.Where(w => w != definition)]);
-        else SetSelection(JoinsSelection(definition) ? [.. _selection, definition] : [definition]);
+        else if (_pressedWasChosen) SetSelection([.. _selection.Where(w => w != definition)]);
+        else SetSelection(JoinsSelection(definition) ? [.. _selection, .. Reach(definition)] : Reach(definition));
 
         // A press on a widget already chosen changes nothing, and still gives the panel the keys back — Ctrl+Z after
         // a drag must not reach whatever window was used last.
         if (_selection.Count > 0) _panel.TakeKeys();
     }
 
+    /// <summary>Whether the widget last pressed was chosen before the press. A click narrows to it only then: the press
+    /// that has just chosen a whole folder must not be undone by its own release.</summary>
+    private bool _pressedWasChosen;
+
+    /// <summary>
+    /// What a press reaches: a widget in a folder brings its whole folder, as Photoshop's auto-select group does (João,
+    /// 2026-11-30) — unless one of that folder is chosen already, which means the folder is open, and then
+    /// the widget alone. A second click on a chosen widget opens the folder the same way (<see cref="OnWidgetClicked"/>),
+    /// and the bar's list still reaches any widget on its own.
+    /// </summary>
+    private IReadOnlyList<DesktopWidgetDefinition> Reach(DesktopWidgetDefinition definition)
+    {
+        if (definition.Group.Length == 0 || _widgets is null) return [definition];
+
+        var folder = _widgets.Where(w => w.Page == definition.Page && w.Group == definition.Group).ToList();
+        return folder.Any(_selection.Contains) ? [definition] : folder;
+    }
+
     /// <summary>One of several chosen, clicked and let go without moving: it alone, as a file explorer does.</summary>
     private void OnWidgetClicked(UIElement element)
     {
-        if (_selection.Count > 1 && _byElement.TryGetValue(element, out var definition) && _selection.Contains(definition))
+        if (_pressedWasChosen && _selection.Count > 1
+            && _byElement.TryGetValue(element, out var definition) && _selection.Contains(definition))
             Select(definition);
     }
 
