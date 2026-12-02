@@ -183,7 +183,9 @@ namespace Aquila.Services
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Update check failed");
+                // A build run from Visual Studio is not installed, so it fails here at every start: not worth a warning.
+                if (ex is not Velopack.Exceptions.NotInstalledException)
+                    _logger.LogWarning(ex, "Update check failed");
                 IsUpdateAvailable = false;
                 PendingUpdateInfo = null;
                 SetStatus(silent
