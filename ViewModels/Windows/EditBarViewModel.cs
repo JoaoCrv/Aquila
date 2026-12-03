@@ -261,10 +261,11 @@ public sealed partial class EditBarViewModel(DesktopWidgetService widgets, Setti
     /// <summary>What a widget can be made from: every sensor, then the lists.</summary>
     public IReadOnlyList<SensorOption> Readings() => widgets.AddableReadings();
 
-    /// <summary>The kind a reading starts as: a list as a List, a sensor by <see cref="WidgetCatalog.SuggestFor"/>.
-    /// </summary>
+    /// <summary>The kind a reading starts as: a list as a List, a set as bars — a bar for each member, the most a kind
+    /// draws — and a sensor by <see cref="WidgetCatalog.SuggestFor"/>.</summary>
     private static WidgetKindInfo KindFor(SensorOption reading) =>
-        reading.Sensor is { } sensor ? WidgetCatalog.SuggestFor(sensor) : WidgetCatalog.For(DesktopWidgetKind.List);
+        reading.Sensor is { } sensor ? WidgetCatalog.SuggestFor(sensor)
+        : WidgetCatalog.For(reading.IsSet ? DesktopWidgetKind.BarChart : DesktopWidgetKind.List);
 
     /// <summary>Written beside each row of the Add menu: the kind it would start as.</summary>
     public string Starts(SensorOption reading) => KindFor(reading).Name;
@@ -280,7 +281,8 @@ public sealed partial class EditBarViewModel(DesktopWidgetService widgets, Setti
 
     /// <summary>A widget made from a reading: the kind it starts as, titled after it — a list "Top CPU".</summary>
     public void Create(SensorOption reading) =>
-        widgets.AddWidget(KindFor(reading), reading, reading.IsList ? $"Top {By(reading)}" : reading.Name);
+        widgets.AddWidget(KindFor(reading), reading,
+            reading.IsList ? $"Top {By(reading)}" : reading.IsSet ? reading.Title : reading.Name);
 
     /// <summary>A widget of a kind that reads nothing, untitled.</summary>
     public void Create(WidgetKindInfo kind) => widgets.AddWidget(kind, null, string.Empty);

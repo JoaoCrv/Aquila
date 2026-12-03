@@ -178,9 +178,17 @@ public record SensorOption(string Component, string Name, string Identifier, Sen
 {
     public string Display => $"{Component} — {Name}";
 
+    /// <summary>How many sensors a set of readings holds (<see cref="ReadingSets"/>); 0 for a sensor or a list.</summary>
+    public int Members { get; init; }
+
+    /// <summary>What a widget made from a set is titled: "Drives · Temperature".</summary>
+    public string Title { get; init; } = string.Empty;
+
+    public bool IsSet => Members > 0;
+
     /// <summary>A list has no one node to show a live value from — its value is its rows — so it is the option
-    /// with no sensor.</summary>
-    public bool IsList => Sensor is null;
+    /// with no sensor that is not a set.</summary>
+    public bool IsList => Sensor is null && !IsSet;
 
     /// <summary>Every sensor the machine reports, in the catalogue's order, grouped by the part it belongs to — what
     /// a reading is chosen from, in the panel and in the edit bar's Add widget alike.</summary>
@@ -189,6 +197,35 @@ public record SensorOption(string Component, string Name, string Identifier, Sen
         from entry in component.Sensors
         where !string.IsNullOrEmpty(entry.Sensor.Identifier)
         select new SensorOption(component.Name, entry.Label, entry.Sensor.Identifier!, entry.Sensor, entry.Key.ToString());
+
+    /// <summary>A set as an option: under its part — "All drives", or the CPU whose cores it is.</summary>
+    public static SensorOption Of(ReadingSets.Set set) =>
+        new(set.Part, set.Name, set.Identifier, null, set.Members[0].Entry.Key.ToString())
+        {
+            Members = set.Members.Count, Title = set.Title,
+        };
+
+    /// <summary>
+    /// The sensors with the sets of two or more — one is that sensor — each set at the head of the group its first
+    /// member is in: a CPU's cores at the top of the CPU, the drives' sets as a group of their own before the first
+    /// drive.
+    /// </summary>
+    public static IEnumerable<SensorOption> SensorsAndSetsOf(HardwareNode hardware)
+    {
+        var sensors = SensorsOf(hardware).ToList();
+        var partOf = sensors.GroupBy(sensor => sensor.Identifier).ToDictionary(group => group.Key, group => group.First().Component);
+        var sets = ReadingSets.All(hardware).Where(set => set.Members.Count > 1).ToList();
+        var placed = new HashSet<string>();
+
+        foreach (var sensor in sensors)
+        {
+            foreach (var set in sets)
+                if (partOf.GetValueOrDefault(set.Members[0].Entry.Sensor.Identifier!) == sensor.Component
+                    && placed.Add(set.Identifier))
+                    yield return Of(set);
+            yield return sensor;
+        }
+    }
 
     /// <summary>The lists, grouped under what they are lists OF, the way a sensor is under its part — so the reading
     /// a List was given reads "Processes — CPU" wherever it is shown.</summary>
@@ -223,8 +260,9 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
     /// </summary>
     public IReadOnlyList<Preset> Presets => [.. presets.Presets];
 
-    /// <summary>Every sensor this machine reports, as the reading picker offers them; filled on each Load.</summary>
-    public IReadOnlyList<SensorOption> SensorOptions => _allSensors;
+    /// <summary>Every sensor this machine reports, as the reading picker offers them — with the sets, to a kind that
+    /// takes them; filled on each Load.</summary>
+    public IReadOnlyList<SensorOption> SensorOptions => SelectedKind?.TakesSets == true ? _sensorsAndSets : _allSensors;
 
     /// <summary>What the widget reads already — left out of the picker, since a reading drawn twice is one.</summary>
     public IEnumerable<string> ChosenIdentifiers => Chosen.Select(row => row.Sensor.Identifier);
@@ -1340,27 +1378,34 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
     /// but the List, which ranks applications and is given its source instead (<see cref="RankedChoices"/>).</summary>
     public bool ShowsReadings => ShowsDataSection && !ShowsList;
 
-    /// <summary>"1 of 2", beside the readings' heading.</summary>
-    public string ReadingsCount => SelectedKind is { } kind ? $"{Chosen.Count} of {kind.MaxSeries}" : string.Empty;
+    /// <summary>How many readings the rows come to: a set counts its members.</summary>
+    private int Readings => Chosen.Sum(row => Math.Max(1, row.Sensor.Members));
+
+    /// <summary>"1 of 2", beside the readings' heading — what is drawn, so never more than the kind draws.</summary>
+    public string ReadingsCount =>
+        SelectedKind is { } kind ? $"{Math.Min(Readings, kind.MaxSeries)} of {kind.MaxSeries}" : string.Empty;
 
     /// <summary>What the widget says while it has nothing to read — it draws nothing on the desktop then.</summary>
     public bool ShowsNoReadings => Chosen.Count == 0 && SelectedKind is { NeedsReading: true };
 
     /// <summary>Whether a reading can still be given — a slot is free, or the one reading can be swapped.</summary>
-    public bool ShowsReadingButton => SelectedKind is { } kind && (Chosen.Count < kind.MaxSeries || ReplacesSeries);
+    public bool ShowsReadingButton => SelectedKind is { } kind && (Readings < kind.MaxSeries || ReplacesSeries);
 
     public string ReadingButtonLabel => ReplacesSeries ? "Change reading" : "Add reading";
 
     /// <summary>Said where the button would be once every slot of a several-reading kind is taken: there is no one
-    /// reading a new one would obviously replace, so the way to swap is to free a slot.</summary>
-    public string ReadingsFullHint => SelectedKind is { MaxSeries: > 1 } kind && Chosen.Count >= kind.MaxSeries
-        ? $"A {kind.Name.ToLowerInvariant()} draws up to {kind.MaxSeries} readings. Remove one to swap it."
+    /// reading a new one would obviously replace, so the way to swap is to free a slot. With a set past the kind's
+    /// readings, which of them are drawn.</summary>
+    public string ReadingsFullHint => SelectedKind is { MaxSeries: > 1 } kind && Readings >= kind.MaxSeries
+        ? Readings > kind.MaxSeries
+            ? $"A {kind.Name.ToLowerInvariant()} draws up to {kind.MaxSeries} readings: the first {kind.MaxSeries} of these {Readings}."
+            : $"A {kind.Name.ToLowerInvariant()} draws up to {kind.MaxSeries} readings. Remove one to swap it."
         : string.Empty;
 
     /// <summary>A reading chosen in the picker: given, or swapped for the one there is.</summary>
     public void AddReading(SensorOption option)
     {
-        if (SelectedKind is not { } kind || (!ReplacesSeries && Chosen.Count >= kind.MaxSeries)) return;
+        if (SelectedKind is not { } kind || (!ReplacesSeries && Readings >= kind.MaxSeries)) return;
 
         // Swapped in place rather than removed and re-added: the widget keeps its colour role and never
         // spends a frame with nothing to draw.
@@ -1370,7 +1415,7 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
 
         // Offered, not imposed: an untitled widget takes the sensor's name the first time it is given one,
         // and keeps whatever it has after that — including nothing, if that is what the user chose.
-        if (string.IsNullOrWhiteSpace(Title)) Title = option.Name;
+        if (string.IsNullOrWhiteSpace(Title)) Title = option.IsSet ? option.Title : option.Name;
 
         OnSeriesEdited();
     }
@@ -1442,7 +1487,7 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
         {
             if (FocusedKind is not { } to || to == SelectedKind) return string.Empty;
 
-            var kept = WidgetCatalog.ReadingsKept(to, Chosen, row => row.Sensor.IsList);
+            var kept = WidgetCatalog.ReadingsKept(to, Chosen, row => row.Sensor.IsList, row => row.Sensor.IsSet);
             var lost = Chosen.Where(row => !kept.Contains(row)).Select(row => row.Sensor.Name).ToList();
             if (lost.Count == 0) return string.Empty;
 
@@ -1728,8 +1773,13 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
 
     /// <summary>Where a chart writes its readings' numbers — or nowhere.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsReadingNames))]
+    [NotifyPropertyChangedFor(nameof(ShowsReadingNames), nameof(SetsShareRamp))]
     private ReadingPlace _readingsAt;
+
+    /// <summary>Whether a set's members are drawn in the ramp chosen for the set — where every reading shares one.
+    /// Elsewhere each takes the ramp of its place (<see cref="ReadingSets.ChosenRamp"/>), so a set's row offers no
+    /// ramp to choose.</summary>
+    public bool SetsShareRamp => SelectedKind?.SharesRamp(ReadingsAt) == true;
 
     /// <summary>One choice in the numbers' picker, named as a phrase, as <see cref="ScaleChoice"/> is.</summary>
     public sealed record ReadingPlaceChoice(ReadingPlace Value, string Label);
@@ -1874,7 +1924,7 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
         // what is saved is what is on screen; by the rule the gallery warned with before the click.
         if (value is not null)
         {
-            var kept = WidgetCatalog.ReadingsKept(value, Chosen, row => row.Sensor.IsList);
+            var kept = WidgetCatalog.ReadingsKept(value, Chosen, row => row.Sensor.IsList, row => row.Sensor.IsSet);
             for (var i = Chosen.Count - 1; i >= 0; i--)
                 if (!kept.Contains(Chosen[i])) Chosen.RemoveAt(i);
         }
@@ -2155,6 +2205,14 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
 
     private readonly List<SensorOption> _allSensors = [];
 
+    /// <summary>The sensors with the sets of two or more among them, as a kind that takes sets is offered them.</summary>
+    private readonly List<SensorOption> _sensorsAndSets = [];
+
+    /// <summary>Every set this machine has, one member or more — what a stored set is matched against. One member is
+    /// not offered, being that sensor, but a page made elsewhere may name it ("all the GPUs" on a machine with one),
+    /// and a reading matched nowhere is dropped on the next edit.</summary>
+    private readonly List<SensorOption> _allSets = [];
+
     /// <summary>What a List is offered instead of the sensors.</summary>
     private readonly List<SensorOption> _allLists = [];
 
@@ -2179,6 +2237,10 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
 
         _allSensors.Clear();
         _allSensors.AddRange(SensorOption.SensorsOf(hardware));
+        _sensorsAndSets.Clear();
+        _sensorsAndSets.AddRange(SensorOption.SensorsAndSetsOf(hardware));
+        _allSets.Clear();
+        _allSets.AddRange(ReadingSets.All(hardware).Select(SensorOption.Of));
         _allLists.Clear();
         _allLists.AddRange(SensorOption.ListsOf(state));
 
@@ -2236,7 +2298,8 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
             // Matched against both. A List's reading is found among the lists, and must be: a stored reading
             // matched nowhere is dropped here, written back as nothing on the next edit, and the widget then
             // swept away as empty when the session is saved.
-            var sensor = _allSensors.Concat(_allLists).FirstOrDefault(s => s.Identifier == series.SensorIdentifier);
+            var sensor = _allSensors.Concat(_allLists).Concat(_allSets)
+                .FirstOrDefault(s => s.Identifier == series.SensorIdentifier);
             if (sensor is null) continue;   // the machine no longer reports it
 
             // The stored name as it is, even when this preset lacks it. Replacing it with a default here

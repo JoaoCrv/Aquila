@@ -491,5 +491,11 @@ public class WidgetSeries
     /// own name, which does not always say whose it is: two NVMe drives are both "Composite Temperature".</summary>
     public string Label { get; set; } = string.Empty;
 
+    /// <summary>The set this reading is a member of, for a reading made by putting a set in its members' place
+    /// (<see cref="ReadingSets.Expand"/>) — never stored. Kept as the set's own object, so a ramp chosen for the set
+    /// reaches its members when the widget is next dressed, with no rebuild.</summary>
+    [JsonIgnore]
+    public WidgetSeries? From { get; init; }
+
     public WidgetSeries Clone() => (WidgetSeries)MemberwiseClone();
 }

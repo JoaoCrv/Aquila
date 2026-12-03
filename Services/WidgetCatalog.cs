@@ -141,6 +141,10 @@ public sealed record WidgetKindInfo(
     /// Backdrop. A widget that reads something wears its preset's panel.</summary>
     public bool HasImage { get; init; }
 
+    /// <summary>Whether a set of readings (<see cref="ReadingSets"/>) may be given to this kind: one that draws several
+    /// sensors — the bars, a chart. Not a List, whose one reading is a list; not a kind of one reading.</summary>
+    public bool TakesSets => MaxSeries > 1 && !HasList;
+
     /// <summary>Whether a widget can be made this kind — offered in the gallery and the editor. False only for a kind
     /// kept so that widgets saved as it open exactly as they were (the old two-reading chart, the old Bars).</summary>
     public bool Listed { get; init; } = true;
@@ -159,8 +163,10 @@ public sealed record WidgetKindInfo(
     /// reading from the next, and each takes the ramp of its place again. Asked by the desktop and the editor alike, so
     /// the picker shows what is drawn.
     /// </summary>
-    public int RampPlace(int index, ReadingPlace readingsAt) =>
-        OneRamp && readingsAt != ReadingPlace.Legend ? 0 : index;
+    public int RampPlace(int index, ReadingPlace readingsAt) => SharesRamp(readingsAt) ? 0 : index;
+
+    /// <summary>Whether every reading is drawn in one ramp: a kind whose readings share one, out of a legend.</summary>
+    public bool SharesRamp(ReadingPlace readingsAt) => OneRamp && readingsAt != ReadingPlace.Legend;
 }
 
 public static class WidgetCatalog
@@ -363,11 +369,27 @@ public static class WidgetCatalog
         For(sensor.Unit == "%" ? DesktopWidgetKind.RadialGauge : DesktopWidgetKind.Chart);
 
     /// <summary>
+    /// Bars made from a set (<see cref="ReadingSets"/>) take a shape for how many it holds: lying, each named beside its
+    /// bar, while four rows fit; standing past that, as the CPU card draws its cores — sixteen bars lying in the 80
+    /// pixels the kind is made at are a smear.
+    /// </summary>
+    public static void ShapeForSet(DesktopWidgetDefinition bars, int members)
+    {
+        if (members > 4)
+            (bars.BarDirection, bars.ReadingsAt, bars.Width, bars.Height) = (BarDirection.Vertical, ReadingPlace.Above, 260, 140);
+        else
+            (bars.BarDirection, bars.ReadingsAt, bars.Height) = (BarDirection.Horizontal, ReadingPlace.Beside, 130);
+    }
+
+    /// <summary>
     /// The readings a widget keeps when it becomes <paramref name="to"/>, in their order: those of the sort it draws
-    /// — a list, or sensors — and of those as many as it draws. The one statement of the rule, asked by the change
+    /// — a list, or sensors, and a set only where it <see cref="WidgetKindInfo.TakesSets"/> — and of those as many as it
+    /// draws. The one statement of the rule, asked by the change
     /// itself and by the gallery beforehand, so the warning that names what would go and what then goes are the same.
     /// It was written inside the change, which cut in silence.
     /// </summary>
-    public static IReadOnlyList<T> ReadingsKept<T>(WidgetKindInfo to, IEnumerable<T> readings, Func<T, bool> isList) =>
-        [.. readings.Where(reading => isList(reading) == to.HasList).Take(to.MaxSeries)];
+    public static IReadOnlyList<T> ReadingsKept<T>(WidgetKindInfo to, IEnumerable<T> readings, Func<T, bool> isList,
+        Func<T, bool>? isSet = null) =>
+        [.. readings.Where(reading => isList(reading) == to.HasList && (to.TakesSets || isSet?.Invoke(reading) != true))
+            .Take(to.MaxSeries)];
 }

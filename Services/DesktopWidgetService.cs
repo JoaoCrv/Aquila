@@ -1899,7 +1899,7 @@ public sealed class DesktopWidgetService
         if (border.Child is LabeledTile tile)
         {
             Dress(tile.Tile, preset, scale);
-            Content(tile.Tile, definition);
+            Content(tile.Tile, definition, Readings(definition, _aquila.State.Hardware));
             KeepEnoughHistory(definition, ResolveSensors(definition));
         }
 
@@ -2020,10 +2020,10 @@ public sealed class DesktopWidgetService
         Select(definition);
     }
 
-    /// <summary>What the Add menu offers: every sensor this machine reports, then the lists.</summary>
+    /// <summary>What the Add menu offers: every sensor this machine reports with its sets, then the lists.</summary>
     public IReadOnlyList<ViewModels.Windows.SensorOption> AddableReadings() =>
     [
-        .. ViewModels.Windows.SensorOption.SensorsOf(_aquila.State.Hardware),
+        .. ViewModels.Windows.SensorOption.SensorsAndSetsOf(_aquila.State.Hardware),
         .. ViewModels.Windows.SensorOption.ListsOf(_aquila.State),
     ];
 
@@ -2076,17 +2076,21 @@ public sealed class DesktopWidgetService
                 : new WidgetSummary(definition, kind.Name, title, where, $"There is no list called {named}.");
         }
 
-        var found = definition.Series
-            .Select(x => SensorCatalog.FindEntry(state.Hardware, x.SensorIdentifier))
-            .OfType<SensorEntry>()
+        // A set by its name, and missing only when this machine has none of it.
+        var sets = ReadingSets.All(state.Hardware);
+        var labels = definition.Series
+            .Select(x => ReadingSets.IsSet(x.SensorIdentifier)
+                ? sets.FirstOrDefault(set => set.Identifier == x.SensorIdentifier)?.Name
+                : SensorCatalog.FindEntry(state.Hardware, x.SensorIdentifier)?.Label)
             .ToList();
+        var found = labels.OfType<string>().ToList();
 
         if (found.Count == 0)
             return new WidgetSummary(definition, kind.Name, title, where,
                 $"This machine does not report {string.Join(", ", definition.Series.Select(x => x.SensorIdentifier))}.");
 
-        var reads = string.Join(", ", found.Select(e => e.Label));
-        var missing = definition.Series.Count - found.Count;
+        var reads = string.Join(", ", found);
+        var missing = labels.Count - found.Count;
 
         return new WidgetSummary(definition, kind.Name, title, $"{where} — {reads}",
             missing > 0 ? $"{missing} of its readings are not being reported." : null);
@@ -2164,6 +2168,10 @@ public sealed class DesktopWidgetService
                 },
             ];
         kind.MadeNow?.Invoke(definition);
+
+        // Bars of a set take a shape for its size before a spot is found for them.
+        if (kind.HasDirection && sensorIdentifier is not null && ReadingSets.IsSet(sensorIdentifier))
+            WidgetCatalog.ShapeForSet(definition, ReadingSets.Members(_aquila.State.Hardware, sensorIdentifier).Count);
 
         (definition.X, definition.Y) = FreeSpotFor(new Size(definition.Width, definition.Height), surface);
         return definition;
@@ -2271,7 +2279,7 @@ public sealed class DesktopWidgetService
         var hardware = _aquila.State.Hardware;
         var resolved = new List<SensorNode>();
 
-        foreach (var series in definition.Series)
+        foreach (var series in Readings(definition, hardware))
             if (SensorCatalog.FindByIdentifier(hardware, series.SensorIdentifier) is { } sensor)
                 resolved.Add(sensor);
 
@@ -2279,12 +2287,20 @@ public sealed class DesktopWidgetService
     }
 
     /// <summary>
+    /// The readings a widget draws: its own, each set put in its members' place (<see cref="ReadingSets.Expand"/>). Every
+    /// reader of what a widget draws asks here — the build, the names, the history kept — so a set is a set everywhere
+    /// or nowhere.
+    /// </summary>
+    private static IEnumerable<WidgetSeries> Readings(DesktopWidgetDefinition definition, HardwareNode hardware) =>
+        ReadingSets.Expand(definition.Series, hardware);
+
+    /// <summary>
     /// The handful of things a piece shows that are NOT appearance: the words a caption says, what a clock
     /// is set to. They live on the widget because a preset carrying them would rename every widget wearing
     /// it — and the format's decisive test is that one preset dresses a CPU widget and a network one
     /// without editing.
     /// </summary>
-    private static void Content(object? piece, DesktopWidgetDefinition definition)
+    private static void Content(object? piece, DesktopWidgetDefinition definition, IEnumerable<WidgetSeries> readings)
     {
         if (piece is ICaptionStyle caption) caption.Caption = definition.Text;
 
@@ -2353,7 +2369,7 @@ public sealed class DesktopWidgetService
         // What the widget calls each reading, where the piece writes names — a chart's legend, a bar's label. Words on
         // the screen, as a caption's are, so here and not with the colours.
         if (piece is IReadingNames named)
-            named.NameReadings([.. definition.Series.Select(series => (series.SensorIdentifier, series.Label))]);
+            named.NameReadings([.. readings.Select(series => (series.SensorIdentifier, series.Label))]);
     }
 
     /// <summary>
@@ -2643,7 +2659,7 @@ public sealed class DesktopWidgetService
             }
 
             // No history to ask for: nothing in a list is drawn as a trend.
-            return Wrap(listPiece, definition, preset, repaintRows);
+            return Wrap(listPiece, definition, preset, repaintRows, definition.Series);
         }
 
         // Resolved in order, dropping any sensor the machine no longer reports — a definition survives a
@@ -2655,7 +2671,7 @@ public sealed class DesktopWidgetService
         // skipped, so after the first gap the two lists no longer line up.
         var chosen = new List<WidgetSeries>();
 
-        foreach (var series in definition.Series.Take(kind.MaxSeries))
+        foreach (var series in Readings(definition, state.Hardware).Take(kind.MaxSeries))
         {
             var entry = SensorCatalog.FindEntry(state.Hardware, series.SensorIdentifier);
             if (entry is null) continue;
@@ -2672,7 +2688,8 @@ public sealed class DesktopWidgetService
 
             // The ramp a reading is drawn in, by the rule the editor's picker asks too — so the picker
             // shows what is drawn here. A kind whose readings share a ramp asks for the first's.
-            ramps.Add(preset.RampFor(series.Ramp, kind.RampPlace(ramps.Count, definition.ReadingsAt)));
+            ramps.Add(preset.RampFor(ReadingSets.ChosenRamp(series, kind.SharesRamp(definition.ReadingsAt)),
+                kind.RampPlace(ramps.Count, definition.ReadingsAt)));
         }
 
         // A kind that does not need a reading draws anyway — a backdrop has none to lose, and a text is a
@@ -2713,11 +2730,13 @@ public sealed class DesktopWidgetService
             var reading = chosen[i];
             var index = i;
 
-            repaints.Add(dressed => repaint(dressed.RampFor(reading.Ramp, kind.RampPlace(index, definition.ReadingsAt))));
+            repaints.Add(dressed => repaint(dressed.RampFor(
+                ReadingSets.ChosenRamp(reading, kind.SharesRamp(definition.ReadingsAt)),
+                kind.RampPlace(index, definition.ReadingsAt))));
         }
 
         KeepEnoughHistory(definition, resolved);
-        return Wrap(piece, definition, preset, repaints);
+        return Wrap(piece, definition, preset, repaints, chosen);
     }
 
     /// <summary>
@@ -2726,12 +2745,12 @@ public sealed class DesktopWidgetService
     /// One tail for both, so a setting added to it reaches every kind.
     /// </summary>
     private static Border Wrap(FrameworkElement piece, DesktopWidgetDefinition definition, Preset preset,
-        List<Action<Preset>> repaints)
+        List<Action<Preset>> repaints, IEnumerable<WidgetSeries> readings)
     {
         var scale = WidgetScale.Of(definition);
 
         Dress(piece, preset, scale);
-        Content(piece, definition);
+        Content(piece, definition, readings);
 
         // A desktop widget sits on whatever wallpaper the user has, so it can't rely on the app's
         // background for contrast: it carries its own backing panel, which the user can restyle.

@@ -654,8 +654,18 @@
                                                          Text="{Binding Sensor.Component, Mode=OneWay}"
                                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                                 </TextBlock>
+                                                <!-- A set has no one value: its row says how many it holds instead. -->
                                                 <TextBlock Grid.Column="2" VerticalAlignment="Center" Opacity="0.8"
                                                            Typography.NumeralAlignment="Tabular">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Sensor.IsSet}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
                                                     <TextBlock.Text>
                                                         <MultiBinding StringFormat="{}{0:F1} {1}">
                                                             <Binding Path="Sensor.Sensor.Value" FallbackValue="--" TargetNullValue="--"/>
@@ -671,15 +681,28 @@
                                                                      RelativeSource={RelativeSource AncestorType=Window}}"
                                                            CommandParameter="{Binding}"/>
                                                 <!-- What the widget calls the reading where it writes names — a chart's
-                                                     legend. Empty is the sensor's own name, shown as the placeholder. -->
-                                                <ui:TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Margin="12,0,0,10"
-                                                            PlaceholderText="{Binding Sensor.Name, Mode=OneWay}"
-                                                            ToolTip="The name written in the legend. Empty uses the sensor's own."
-                                                            AutomationProperties.Name="Name in the legend"
-                                                            Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}"
-                                                            Visibility="{Binding DataContext.ViewModel.ShowsReadingNames,
-                                                                         RelativeSource={RelativeSource AncestorType=Window},
-                                                                         Converter={StaticResource BoolToVisibility}}"/>
+                                                     legend. Empty is the sensor's own name, shown as the placeholder. A
+                                                     set's members are named by the set — each drive by the drive — so a
+                                                     set's row has no box. -->
+                                                <Border Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Sensor.IsSet}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <ui:TextBox Margin="12,0,0,10"
+                                                                PlaceholderText="{Binding Sensor.Name, Mode=OneWay}"
+                                                                ToolTip="The name written in the legend. Empty uses the sensor's own."
+                                                                AutomationProperties.Name="Name in the legend"
+                                                                Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}"
+                                                                Visibility="{Binding DataContext.ViewModel.ShowsReadingNames,
+                                                                             RelativeSource={RelativeSource AncestorType=Window},
+                                                                             Converter={StaticResource BoolToVisibility}}"/>
+                                                </Border>
                                             </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -921,26 +944,64 @@
                                                  name, and by any name at all it came up empty after every switch,
                                                  because "primary" before and "primary" after looked like no
                                                  change to WPF and it never re-selected in the new list. -->
-                                            <ComboBox Grid.Column="2" VerticalAlignment="Center"
-                                                      ItemsSource="{Binding DataContext.ViewModel.RampPreviews,
-                                                                   RelativeSource={RelativeSource AncestorType=Window}}"
-                                                      SelectedItem="{Binding ShownItem}">
-                                                <ComboBox.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <StackPanel Orientation="Horizontal">
-                                                            <UniformGrid Rows="1" Width="34" Height="10"
-                                                                         VerticalAlignment="Center" Margin="0,0,8,0">
-                                                                <Border Background="{Binding Normal}"/>
-                                                                <Border Background="{Binding Elevated}"/>
-                                                                <Border Background="{Binding Alert}"/>
-                                                                <Border Background="{Binding Critical}"/>
-                                                            </UniformGrid>
-                                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center"
-                                                                       TextTrimming="CharacterEllipsis"/>
-                                                        </StackPanel>
-                                                    </DataTemplate>
-                                                </ComboBox.ItemTemplate>
-                                            </ComboBox>
+                                            <!-- A set whose members each take the ramp of their place — a chart's
+                                                 lines, bars in a legend — has no ramp of its own to choose: said
+                                                 instead of a picker that would change nothing. -->
+                                            <Border Grid.Column="2" VerticalAlignment="Center">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Style.Triggers>
+                                                            <MultiDataTrigger>
+                                                                <MultiDataTrigger.Conditions>
+                                                                    <Condition Binding="{Binding Sensor.IsSet}" Value="True"/>
+                                                                    <Condition Binding="{Binding DataContext.ViewModel.SetsShareRamp,
+                                                                                         RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                               Value="False"/>
+                                                                </MultiDataTrigger.Conditions>
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </MultiDataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <ComboBox ItemsSource="{Binding DataContext.ViewModel.RampPreviews,
+                                                                       RelativeSource={RelativeSource AncestorType=Window}}"
+                                                          SelectedItem="{Binding ShownItem}">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <UniformGrid Rows="1" Width="34" Height="10"
+                                                                             VerticalAlignment="Center" Margin="0,0,8,0">
+                                                                    <Border Background="{Binding Normal}"/>
+                                                                    <Border Background="{Binding Elevated}"/>
+                                                                    <Border Background="{Binding Alert}"/>
+                                                                    <Border Background="{Binding Critical}"/>
+                                                                </UniformGrid>
+                                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center"
+                                                                           TextTrimming="CharacterEllipsis"/>
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                            </Border>
+                                            <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="12" Opacity="0.7"
+                                                       TextWrapping="Wrap" Text="Each in the ramp of its place">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <MultiDataTrigger>
+                                                                <MultiDataTrigger.Conditions>
+                                                                    <Condition Binding="{Binding Sensor.IsSet}" Value="True"/>
+                                                                    <Condition Binding="{Binding DataContext.ViewModel.SetsShareRamp,
+                                                                                         RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                               Value="False"/>
+                                                                </MultiDataTrigger.Conditions>
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </MultiDataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                         </Grid>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
