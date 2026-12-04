@@ -119,6 +119,25 @@ public class AppSettings
     /// <summary>Which screens turn their pages by themselves, and how often, by the screen's key. A screen not named
     /// here does not turn. Of this machine, like the page on show.</summary>
     public Dictionary<string, ScreenRotation> PageRotation { get; set; } = [];
+
+    /// <summary>The page windows (docs/paginas-passo-2, phase 3), by their key (<c>window:1</c>): where each stands and
+    /// whether it is open. A window exists while it is named here; its pages say only which window they are in, so a
+    /// page naming a window this machine does not have brings the window with it. Of this machine, like the screens.
+    /// </summary>
+    public Dictionary<string, PageWindowPlace> PageWindows { get; set; } = [];
+}
+
+/// <summary>Where a page window stands, in DIPs — NaN until it has stood anywhere, when it opens in the middle of the
+/// primary screen — whether it is sized to its widgets or by hand, maximized, and open.</summary>
+public class PageWindowPlace
+{
+    public bool Open { get; set; } = true;
+    public double Left { get; set; } = double.NaN;
+    public double Top { get; set; } = double.NaN;
+    public double Width { get; set; } = double.NaN;
+    public double Height { get; set; } = double.NaN;
+    public bool Fits { get; set; } = true;
+    public bool Maximized { get; set; }
 }
 
 /// <summary>One screen's pages turning on their own: on or off, and every so many seconds — kept while off, so turning

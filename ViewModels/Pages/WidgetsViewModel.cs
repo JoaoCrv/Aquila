@@ -8,8 +8,12 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Aquila.ViewModels.Pages;
 
-/// <summary>A screen's card at the top of the Pages page.</summary>
-public sealed record ScreenCard(string Key, string Label, string Detail, bool Connected, bool Chosen);
+/// <summary>A screen's or a window's card at the top of the Pages page. A window is "connected" while it is open.
+/// </summary>
+public sealed record ScreenCard(string Key, string Label, string Detail, bool Connected, bool Chosen, bool IsWindow = false);
+
+/// <summary>The "New window" tile after the screens and windows.</summary>
+public sealed record NewWindowTile;
 
 /// <summary>A page's thumbnail: the screen's shape with a block for each widget, drawn from the definitions alone, so a
 /// page not on show is never built to be pictured.</summary>
@@ -29,7 +33,8 @@ public sealed record TurnInterval(int Seconds, string Label);
 /// <summary>
 /// The Pages page (docs/paginas-passo-1, phase 5): each screen's pages of widgets — which shows, which turn and how often,
 /// and what is on each — with the switch for the desktop surface (#24) above them. It replaced the Widgets page, whose
-/// list of widgets and their problems is now the chosen page's.
+/// list of widgets and their problems is now the chosen page's. The page windows (docs/paginas-passo-2, phase 3) are
+/// listed after the screens, and made with the tile after them.
 /// </summary>
 public partial class WidgetsViewModel : ObservableObject
 {
@@ -75,7 +80,7 @@ public partial class WidgetsViewModel : ObservableObject
         };
     }
 
-    public ObservableCollection<ScreenCard> Screens { get; } = [];
+    public ObservableCollection<object> Screens { get; } = [];
     public ObservableCollection<object> PageCards { get; } = [];
 
     /// <summary>
@@ -99,6 +104,12 @@ public partial class WidgetsViewModel : ObservableObject
     [ObservableProperty] private bool _rotate;
     [ObservableProperty] private IReadOnlyList<TurnInterval> _intervals = [];
     [ObservableProperty] private TurnInterval? _interval;
+    [ObservableProperty] private bool _isWindowChosen;
+    [ObservableProperty] private bool _canFitWindow;
+    [ObservableProperty] private string _windowName = string.Empty;
+    [ObservableProperty] private string _windowHint = string.Empty;
+    [ObservableProperty] private string _openWindowLabel = string.Empty;
+    [ObservableProperty] private string _startHint = string.Empty;
 
     public void Shown()
     {
@@ -129,10 +140,26 @@ public partial class WidgetsViewModel : ObservableObject
 
         HasScreens = screen is not null;
         NoScreens = !HasScreens;
-        ShowsIdentify = screens.Count(s => s.Connected) > 1;
+        ShowsIdentify = screens.Count(s => s.Connected && !s.IsWindow) > 1;
         Screens.Clear();
         foreach (var s in screens)
-            Screens.Add(new ScreenCard(s.Key, s.Label, Plural(s.Pages.Count, "page"), s.Connected, s == screen));
+            Screens.Add(new ScreenCard(s.Key, s.Label,
+                Plural(s.Pages.Count, "page") + (s is { IsWindow: true, Connected: false } ? " · closed" : ""),
+                s.Connected, s == screen, s.IsWindow));
+        if (screens.Count > 0) Screens.Add(new NewWindowTile());
+
+        IsWindowChosen = screen?.IsWindow == true;
+        CanFitWindow = screen is { IsWindow: true, Connected: true, Fits: false };
+        WindowName = screen?.Label ?? string.Empty;
+        OpenWindowLabel = screen?.Connected == true ? "Bring to front" : "Open";
+        WindowHint = screen switch
+        {
+            { Connected: false } => "Closed. Its pages wait here until it is opened again.",
+            { Fits: true } => "Sized to its widgets. Drag an edge to give it a size of its own.",
+            _ => "A size of its own: widgets stay inside it.",
+        };
+        StartHint = "A page holds widgets: temperatures, loads, network, a clock. "
+            + (IsWindowChosen ? "It shows in this window." : "It shows on the desktop, behind your windows.");
 
         PageCards.Clear();
         Chosen = null;
@@ -282,8 +309,9 @@ public partial class WidgetsViewModel : ObservableObject
         Refresh();
     }
 
-    /// <summary>The connected screens the chosen page could move to — every one but its own.</summary>
-    public IReadOnlyList<ScreenCard> MoveTargets => [.. Screens.Where(s => s.Connected && s.Key != _chosenScreen)];
+    /// <summary>The connected screens and open windows the chosen page could move to — every one but its own.</summary>
+    public IReadOnlyList<ScreenCard> MoveTargets =>
+        [.. Screens.OfType<ScreenCard>().Where(s => s.Connected && s.Key != _chosenScreen)];
 
     [RelayCommand]
     private void MovePageTo(ScreenCard? screen)
@@ -299,6 +327,38 @@ public partial class WidgetsViewModel : ObservableObject
     {
         if (_chosenPage is null) return;
         await _widgets.DeletePage(_chosenPage);
+        Refresh();
+    }
+
+    /// <summary>A new window, with a page, open and in front — and chosen here, to fill.</summary>
+    [RelayCommand]
+    private void NewWindow()
+    {
+        _chosenScreen = _widgets.CreateWindow();
+        _chosenPage = null;
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void OpenWindow()
+    {
+        if (_chosenScreen is { } key) _widgets.OpenPageWindow(key);
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void FitWindow()
+    {
+        if (_chosenScreen is { } key) _widgets.FitWindow(key);
+        Refresh();
+    }
+
+    [RelayCommand]
+    private async Task RemoveWindow()
+    {
+        if (_chosenScreen is not { } key) return;
+        await _widgets.RemoveWindow(key);
+        if (!_widgets.PagesByScreen().Any(s => s.Key == key)) _chosenScreen = null;
         Refresh();
     }
 
@@ -403,7 +463,11 @@ public partial class WidgetsViewModel : ObservableObject
 
         IsEditingOnDesktop = true;
 
-        // Everything else out of the way FIRST, then our own window, then the edit bar. It is the only way
+        // The surfaces first: a window of pages loses its minimize box there, which is what keeps the sweep
+        // below off it — its widgets are what is being edited.
+        _surface.SetEditing(true);
+
+        // Everything else out of the way, then our own window, then the edit bar. It is the only way
         // back out of edit mode, so it must not be standing when the screen is swept — and our own minimize
         // stays explicit rather than trusting the shell to have obliged.
         DesktopSurface.DesktopReveal.MinimizeAll();
@@ -413,7 +477,6 @@ public partial class WidgetsViewModel : ObservableObject
         if (_mainWindow.Window is { } window)
             window.WindowState = WindowState.Minimized;
 
-        _surface.SetEditing(true);
         _widgets.BeginEditSession();
     }
 

@@ -286,22 +286,23 @@ public sealed class DesktopLayoutService(ILogger<DesktopLayoutService> logger)
     }
 
     /// <summary>
-    /// The page each screen shows, as screen key → page file: the one <paramref name="remembered"/> names, if it is
-    /// still the screen's, else its first. The pages of a screen that is not in <paramref name="screens"/> are shown
-    /// nowhere — unless no screen here has a page of its own (a monitor swapped, a cable moved, and the screen's key
-    /// with it), when the primary shows them rather than leave the desktop empty.
+    /// The page each surface shows, as key → page file: the one <paramref name="remembered"/> names, if it is still
+    /// the surface's, else its first. <paramref name="screens"/> are the surfaces here — connected screens and open
+    /// page windows. The pages of one that is not here are shown nowhere — unless no screen here has a page of its own
+    /// (a monitor swapped, a cable moved, and the screen's key with it), when the primary shows the screens' pages
+    /// rather than leave the desktop empty. Never a window's: a window closed is closed, not lost.
     /// </summary>
     public static Dictionary<string, string> Shown(IReadOnlyList<WidgetPage> pages, IReadOnlyCollection<string> screens,
         string primary, Func<string, string?> remembered)
     {
-        bool IsHere(WidgetPage page) => WidgetSurface.ScreenKeyOf(page.Surface) is { } key && screens.Contains(key);
-        var noneHere = !pages.Any(IsHere);
+        var desktop = pages.Where(p => !WidgetSurface.IsWindow(p.Surface)).ToList();
+        var noneHere = !desktop.Exists(p => WidgetSurface.KeyOf(p.Surface) is { } key && screens.Contains(key));
 
         var shown = new Dictionary<string, string>();
         foreach (var screen in screens)
         {
-            var own = pages.Where(p => WidgetSurface.ScreenKeyOf(p.Surface) == screen).ToList();
-            if (own.Count == 0 && noneHere && screen == primary) own = [.. pages];
+            var own = pages.Where(p => WidgetSurface.KeyOf(p.Surface) == screen).ToList();
+            if (own.Count == 0 && noneHere && screen == primary) own = desktop;
 
             var page = own.Find(p => p.File == remembered(screen)) ?? own.OrderBy(p => p.Order).FirstOrDefault();
             if (page is not null) shown[screen] = page.File;

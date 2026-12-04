@@ -103,6 +103,8 @@ public sealed class DesktopWidgetService
         _surfaces.WidgetMoved += OnWidgetMoved;
         _surfaces.WidgetResized += OnWidgetResized;
         _surfaces.WidgetScreenChanged += OnWidgetScreenChanged;
+        _surfaces.WindowPlaced += OnWindowPlaced;
+        _surfaces.WindowClosed += OnWindowClosed;
 
         // A display change rebuilds the canvases, so the widgets have to be placed again — and this is
         // where a widget whose monitor just disappeared gets resolved onto the primary screen instead.
@@ -136,11 +138,12 @@ public sealed class DesktopWidgetService
 
     public void Populate()
     {
-        var surfaces = _surfaces.Surfaces;
-        if (surfaces.Count == 0) return; // surface not shown (feature disabled)
+        if (!_surfaces.IsShown) return; // surface not shown (feature disabled)
 
         var hardware = _aquila.State.Hardware;
         _widgets ??= LoadOrSeed();
+        OpenWindows();
+        var surfaces = _surfaces.Surfaces;
 
         // Idempotent on purpose: remove anything placed before, so calling this twice (a display rebuild
         // racing a settings toggle, say) can't leave duplicate widgets stacked on the canvas.
@@ -176,6 +179,7 @@ public sealed class DesktopWidgetService
         // element to be drawn around.
         ShowSelection();
         ScheduleRotation();
+        RetitleWindows();
         ShownChanged?.Invoke();
     }
 
@@ -279,14 +283,14 @@ public sealed class DesktopWidgetService
         string? Remembered(string screen) => _settings.Current.ShowingPages.GetValueOrDefault(screen);
         if (_widgets is not null)
             DesktopLayoutService.Paginate(_pages, _widgets, DesktopLayoutService.Taken,
-                surface => Remembered(WidgetSurface.ScreenKeyOf(surface) ?? string.Empty));
+                surface => Remembered(WidgetSurface.KeyOf(surface) ?? string.Empty));
 
         var here = surfaces.Select(s => s.Key).ToList();
         var shown = DesktopLayoutService.Shown(_pages, here, primary.Key, Remembered)
             .ToDictionary(pair => pair.Value, pair => surfaces.First(s => s.Key == pair.Key));
 
-        ReportAwayPages(_pages.Count(p =>
-            !(WidgetSurface.ScreenKeyOf(p.Surface) is { } key && here.Contains(key)) && !shown.ContainsKey(p.File)));
+        ReportAwayPages(_pages.Count(p => !WidgetSurface.IsWindow(p.Surface)
+            && !(WidgetSurface.KeyOf(p.Surface) is { } key && here.Contains(key)) && !shown.ContainsKey(p.File)));
         return shown;
     }
 
@@ -307,7 +311,7 @@ public sealed class DesktopWidgetService
         var page = _pages.Find(p => _shown.TryGetValue(p.File, out var on) && on.Key == surface.Key);
         if (page is null)
         {
-            page = NewPage(WidgetPage.DefaultName, WidgetSurface.Screen(surface.Key), 0);
+            page = NewPage(WidgetPage.DefaultName, WidgetSurface.Of(surface.Key), 0);
             _pages.Add(page);
             _shown[page.File] = surface;
         }
@@ -353,7 +357,7 @@ public sealed class DesktopWidgetService
     }
 
     private List<WidgetPage> PagesOn(string? screenKey) =>
-        [.. _pages.Where(p => WidgetSurface.ScreenKeyOf(p.Surface) == screenKey).OrderBy(p => p.Order)];
+        [.. _pages.Where(p => WidgetSurface.KeyOf(p.Surface) == screenKey).OrderBy(p => p.Order)];
 
     private string? ShownOn(string screenKey) => _shown.FirstOrDefault(pair => pair.Value.Key == screenKey).Key;
 
@@ -369,7 +373,7 @@ public sealed class DesktopWidgetService
     /// <summary>The pages a widget can be moved to — its screen's — for the panel's Page card.</summary>
     private IReadOnlyList<PageTab> PagesFor(DesktopWidgetDefinition definition)
     {
-        var key = WidgetSurface.ScreenKeyOf(definition.Surface);
+        var key = WidgetSurface.KeyOf(definition.Surface);
         var shown = key is null ? null : ShownOn(key);
         return [.. PagesOn(key).Select(p => new PageTab(p.File, p.Name, p.File == shown))];
     }
@@ -382,7 +386,7 @@ public sealed class DesktopWidgetService
     public void ShowPage(string file)
     {
         var page = _pages.Find(p => p.File == file);
-        var screen = _surfaces.Surfaces.FirstOrDefault(s => s.Key == WidgetSurface.ScreenKeyOf(page?.Surface));
+        var screen = _surfaces.Surfaces.FirstOrDefault(s => s.Key == WidgetSurface.KeyOf(page?.Surface));
         if (screen.Canvas is null || ShownOn(screen.Key) == file) return;   // a double-click's first clicks
 
         if (_snapshot is null)
@@ -418,7 +422,7 @@ public sealed class DesktopWidgetService
         var name = own.Count == 0
             ? WidgetPage.DefaultName
             : Enumerable.Range(own.Count + 1, 1000).Select(n => $"Page {n}").First(n => !own.Exists(p => p.Name == n));
-        var page = NewPage(name, WidgetSurface.Screen(screenKey), own.Count == 0 ? 0 : own[^1].Order + 1);
+        var page = NewPage(name, WidgetSurface.Of(screenKey), own.Count == 0 ? 0 : own[^1].Order + 1);
 
         _pages.Add(page);
         if (starter) widgets.AddRange(Starter(page.Surface, page.File));
@@ -438,6 +442,7 @@ public sealed class DesktopWidgetService
         page.Name = name;
         SaveUnlessEditing();
         Step();
+        RetitleWindows();
     }
 
     /// <summary>A copy of a page and its widgets, right after it, returned by its file — the bar then shows it.</summary>
@@ -469,7 +474,7 @@ public sealed class DesktopWidgetService
         var page = _pages.Find(p => p.File == file);
         if (page is null) return;
 
-        var own = PagesOn(WidgetSurface.ScreenKeyOf(page.Surface));
+        var own = PagesOn(WidgetSurface.KeyOf(page.Surface));
         var at = own.IndexOf(page);
         if (at + step < 0 || at + step >= own.Count) return;
 
@@ -485,13 +490,21 @@ public sealed class DesktopWidgetService
     public void MovePageTo(string file, string screenKey)
     {
         var page = _pages.Find(p => p.File == file);
-        if (page is null || _widgets is null || WidgetSurface.ScreenKeyOf(page.Surface) == screenKey) return;
+        if (page is null || _widgets is null || WidgetSurface.KeyOf(page.Surface) == screenKey) return;
 
         var own = PagesOn(screenKey);
-        page.Surface = WidgetSurface.Screen(screenKey);
+        page.Surface = WidgetSurface.Of(screenKey);
         page.Order = own.Count == 0 ? 0 : own[^1].Order + 1;
         var moving = _widgets.Where(w => w.Page == file).ToList();
         foreach (var widget in moving) widget.Surface = page.Surface;
+
+        // Into a window, the page keeps its layout and loses its place on the screen: a window grows to what it holds,
+        // and a page from the middle of a desktop would stretch it across one.
+        if (WidgetSurface.IsWindow(screenKey) && moving.Count > 0)
+        {
+            var (left, top) = (moving.Min(w => w.X), moving.Min(w => w.Y));
+            foreach (var widget in moving) (widget.X, widget.Y) = (widget.X - left, widget.Y - top);
+        }
 
         SaveUnlessEditing();
         Step();
@@ -527,13 +540,15 @@ public sealed class DesktopWidgetService
 
     // --- The Pages page (docs/paginas-passo-1, phase 5) ---
 
-    /// <summary>A screen as the Pages page shows it: its size in DIPs, for the thumbnails — one not connected has none
-    /// and is drawn 16:9 — and its pages in order, each saying whether it is on show.</summary>
+    /// <summary>A screen or a window as the Pages page shows it: its size in DIPs, for the thumbnails — a screen not
+    /// connected has none and is drawn 16:9, a closed window the size it had — its pages in order, each saying whether
+    /// it is on show, and for a window, whether it is sized to its widgets. A window is "connected" while it is open.
+    /// </summary>
     public sealed record ScreenPages(string Key, string Label, bool Primary, bool Connected, Size Size,
-        IReadOnlyList<PageTab> Pages);
+        IReadOnlyList<PageTab> Pages, bool IsWindow = false, bool Fits = true);
 
-    /// <summary>The connected screens, then those not connected that still have pages. None while the surface is off:
-    /// there are no screens drawn to speak of.</summary>
+    /// <summary>The connected screens, those not connected that still have pages, then the windows, open or not. None
+    /// while the surface is off: there are no screens drawn to speak of.</summary>
     public IReadOnlyList<ScreenPages> PagesByScreen()
     {
         Loaded();
@@ -543,17 +558,29 @@ public sealed class DesktopWidgetService
         var primary = PrimarySurface(surfaces).Key;
         IReadOnlyList<PageTab> Tabs(string key) =>
             [.. PagesOn(key).Select(p => new PageTab(p.File, p.Name, _shown.ContainsKey(p.File)))];
-
-        var screens = surfaces.Select(s =>
+        static Size SizeOf(DesktopSurfaceService.Surface surface)
         {
-            var dpi = VisualTreeHelper.GetDpi(s.Canvas);
-            return new ScreenPages(s.Key, s.Label, s.Key == primary, true,
-                new Size(s.Bounds.Width / dpi.DpiScaleX, s.Bounds.Height / dpi.DpiScaleY), Tabs(s.Key));
-        }).ToList();
+            var dpi = VisualTreeHelper.GetDpi(surface.Canvas);
+            return new Size(surface.Bounds.Width / dpi.DpiScaleX, surface.Bounds.Height / dpi.DpiScaleY);
+        }
 
-        var away = _pages.Select(p => WidgetSurface.ScreenKeyOf(p.Surface)).OfType<string>().Distinct()
-            .Where(key => !screens.Exists(s => s.Key == key));
+        var screens = surfaces.Where(s => !WidgetSurface.IsWindow(s.Key))
+            .Select(s => new ScreenPages(s.Key, s.Label, s.Key == primary, true, SizeOf(s), Tabs(s.Key)))
+            .ToList();
+
+        var away = _pages.Select(p => WidgetSurface.KeyOf(p.Surface)).OfType<string>().Distinct()
+            .Where(key => !WidgetSurface.IsWindow(key) && !screens.Exists(s => s.Key == key));
         screens.AddRange(away.Select(key => new ScreenPages(key, "Not connected", false, false, new Size(1920, 1080), Tabs(key))));
+
+        foreach (var (key, place) in _settings.Current.PageWindows.OrderBy(w => WidgetSurface.NumberOf(w.Key) ?? int.MaxValue))
+        {
+            var open = surfaces.FirstOrDefault(s => s.Key == key);
+            var size = open.Canvas is not null && open.Bounds.Width > 0 ? SizeOf(open)
+                : double.IsFinite(place.Width) && place.Width > 0 && place.Height > 0 ? new Size(place.Width, place.Height)
+                : new Size(1280, 720);
+            screens.Add(new ScreenPages(key, WindowLabel(key), false, open.Canvas is not null, size, Tabs(key),
+                IsWindow: true, place.Fits));
+        }
         return screens;
     }
 
@@ -571,6 +598,133 @@ public sealed class DesktopWidgetService
         _settings.Save();
         ScheduleRotation();
     }
+
+    // --- Page windows (docs/paginas-passo-2, phase 3) ---
+
+    /// <summary>
+    /// Opens the page windows that were open, and registers a window a page names but this machine does not know — a
+    /// page copied in from another PC brings its window with it. A window is a surface like a screen: once open, its
+    /// pages are shown, turned and edited as a screen's are.
+    /// </summary>
+    private void OpenWindows()
+    {
+        var windows = _settings.Current.PageWindows;
+        foreach (var key in _pages.Select(p => p.Surface).Where(WidgetSurface.IsWindow).Distinct())
+            windows.TryAdd(key, new PageWindowPlace());
+
+        foreach (var (key, place) in windows.Where(w => w.Value.Open))
+            OpenWindow(key, place, activate: false);
+    }
+
+    private void OpenWindow(string key, PageWindowPlace place, bool activate) =>
+        _surfaces.OpenWindow(key, WindowLabel(key),
+            double.IsFinite(place.Left) && double.IsFinite(place.Top)
+                ? new Rect(place.Left, place.Top, place.Width, place.Height) : null,
+            place.Fits, place.Maximized, activate);
+
+    /// <summary>What a window is called where windows are listed: "Window 2".</summary>
+    private static string WindowLabel(string key) =>
+        WidgetSurface.NumberOf(key) is { } number ? $"Window {number}" : key;
+
+    /// <summary>Each open window's title is the page it shows.</summary>
+    private void RetitleWindows()
+    {
+        foreach (var (file, surface) in _shown)
+            if (WidgetSurface.IsWindow(surface.Key) && _pages.Find(p => p.File == file) is { } page)
+                _surfaces.RetitleWindow(surface.Key, page.Name);
+    }
+
+    /// <summary>A window moved or sized is remembered at once and written a second later: a drag moves it many times.
+    /// </summary>
+    private void OnWindowPlaced(string key, Rect at, bool fits, bool maximized)
+    {
+        var place = _settings.Current.PageWindows.TryGetValue(key, out var known) ? known : new PageWindowPlace();
+        (place.Left, place.Top, place.Width, place.Height, place.Fits, place.Maximized) =
+            (at.X, at.Y, at.Width, at.Height, fits, maximized);
+        _settings.Current.PageWindows[key] = place;
+
+        _placeSave ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(1),
+            System.Windows.Threading.DispatcherPriority.Background, (_, _) =>
+            {
+                _placeSave!.Stop();
+                _settings.Save();
+            }, Application.Current.Dispatcher);
+        _placeSave.Stop();
+        _placeSave.Start();
+    }
+
+    private System.Windows.Threading.DispatcherTimer? _placeSave;
+
+    /// <summary>A window the user closed stays closed, at the next start too, until it is opened from the Pages page.
+    /// Its widgets go with it — drawn again from nothing, like a screen unplugged.</summary>
+    private void OnWindowClosed(string key)
+    {
+        if (_settings.Current.PageWindows.TryGetValue(key, out var place)) place.Open = false;
+        _settings.Save();
+        if (_editedScreen == key) _editedScreen = null;
+        Populate();
+        RefreshBarSoon();
+    }
+
+    /// <summary>The Pages page's "+": a new window, with a Default page, open and in front. Returned by its key.</summary>
+    public string CreateWindow()
+    {
+        Loaded();
+        var windows = _settings.Current.PageWindows;
+        var taken = windows.Keys.Concat(_pages.Select(p => p.Surface)).Select(WidgetSurface.NumberOf).OfType<int>().ToList();
+        var key = WidgetSurface.Window(taken.Count == 0 ? 1 : taken.Max() + 1);
+
+        windows[key] = new PageWindowPlace();
+        _settings.Save();
+        OpenPageWindow(key);
+        CreatePage(key);
+        return key;
+    }
+
+    /// <summary>Opens a window from the Pages page — or brings it to the front, if it is open.</summary>
+    public void OpenPageWindow(string key)
+    {
+        if (!_settings.Current.PageWindows.TryGetValue(key, out var place)) return;
+        place.Open = true;
+        _settings.Save();
+
+        if (!_surfaces.IsShown) _surfaces.Show();
+        OpenWindow(key, place, activate: true);
+        Populate();
+    }
+
+    public bool IsWindowOpen(string key) => _surfaces.IsOpen(key);
+
+    /// <summary>Sizes a window to its widgets again, from now on.</summary>
+    public void FitWindow(string key) => _surfaces.FitWindow(key);
+
+    /// <summary>Removes a window, its pages and their widgets — asking first. Outside an edit session only, like every
+    /// change to what the windows are: settings are not undone.</summary>
+    public async Task RemoveWindow(string key)
+    {
+        if (_snapshot is not null || _widgets is null) return;
+
+        var files = PagesOn(key).Select(p => p.File).ToHashSet();
+        var count = _widgets.Count(w => files.Contains(w.Page));
+        if ((files.Count > 0 || count > 0) && !await Dialogs.Ask($"Remove {WindowLabel(key)}?",
+                $"{Plural(files.Count, "Its page goes", "Its {0} pages go")} with it"
+                + (count == 0 ? "." : $", and {Plural(count, "its widget", "their {0} widgets")}."),
+                yes: "Remove", no: "Keep"))
+            return;
+
+        _widgets.RemoveAll(w => files.Contains(w.Page));
+        _pages.RemoveAll(p => files.Contains(p.File));
+        _settings.Current.PageWindows.Remove(key);
+        _settings.Current.ShowingPages.Remove(key);
+        _settings.Current.PageRotation.Remove(key);
+        _settings.Save();
+
+        _surfaces.CloseWindow(key);
+        SaveUnlessEditing();
+        Populate();
+    }
+
+    private static string Plural(int count, string one, string many) => count == 1 ? one : string.Format(many, count);
 
     /// <summary>Moves a widget to another page — of its screen, from the panel's Page card, or of another, from the
     /// desktop menu's "Send to". On a page that is not on show it leaves the desktop, and the selection with it.</summary>
@@ -656,6 +810,7 @@ public sealed class DesktopWidgetService
 
         if (ShownOn(surface.Key) is { } leaving) _shown.Remove(leaving);
         _shown[file] = surface;
+        RetitleWindows();
         ShownChanged?.Invoke();
 
         var turn = _turnOf[surface.Key] = ++_turns;
@@ -767,11 +922,13 @@ public sealed class DesktopWidgetService
             Models.StatusKind.Plain);
     }
 
+    /// <summary>The primary screen's surface — never a page window's, whatever its size.</summary>
     private static DesktopSurfaceService.Surface PrimarySurface(IReadOnlyList<DesktopSurfaceService.Surface> surfaces)
     {
+        var screens = surfaces.Where(s => !WidgetSurface.IsWindow(s.Key)).ToList();
         var primaryBounds = System.Windows.Forms.Screen.PrimaryScreen?.Bounds;
-        var primary = surfaces.FirstOrDefault(s => s.Bounds == primaryBounds);
-        return primary.Canvas is not null ? primary : surfaces[0];
+        var primary = screens.Find(s => s.Bounds == primaryBounds);
+        return primary.Canvas is not null ? primary : screens[0];
     }
 
     /// <summary>
@@ -2054,7 +2211,8 @@ public sealed class DesktopWidgetService
     {
         var kind = WidgetCatalog.For(definition.Kind);
         var title = string.IsNullOrWhiteSpace(definition.Title) ? kind.Name : definition.Title;
-        var where = WidgetSurface.ScreenKeyOf(definition.Surface) is null ? "No screen" : "Desktop";
+        var where = WidgetSurface.KeyOf(definition.Surface) is not { } key ? "No screen"
+            : WidgetSurface.IsWindow(key) ? WindowLabel(key) : "Desktop";
 
         // A kind that does not need a reading is never broken for want of one.
         if (!kind.NeedsReading && definition.Series.Count == 0)
@@ -2187,6 +2345,16 @@ public sealed class DesktopWidgetService
     private (double X, double Y) FreeSpotFor(Size size, DesktopSurfaceService.Surface target)
     {
         if (target.Canvas is null) return (32, 150);
+        var widgets = Places().Where(p => p.Screen == target.Label).Select(p => p.Box).ToList();
+
+        // A window has no bar or panel standing in it, and room as far as a screen: it grows to what it holds.
+        if (WidgetSurface.IsWindow(target.Key))
+        {
+            var room = EditMode.FreeSpot.Find(new Rect(SystemParameters.WorkArea.Size), widgets, size,
+                widgets.Count > 0 ? widgets[^1] : null);
+            return (room.X, room.Y);
+        }
+
         var screen = System.Windows.Forms.Screen.AllScreens.FirstOrDefault(s => s.Bounds == target.Bounds);
         if (screen is null) return (32, 150);
 
@@ -2196,7 +2364,6 @@ public sealed class DesktopWidgetService
             toDips.Transform(new Point(work.Left - target.Bounds.Left, work.Top - target.Bounds.Top)),
             toDips.Transform(new Point(work.Right - target.Bounds.Left, work.Bottom - target.Bounds.Top)));
 
-        var widgets = Places().Where(p => p.Screen == target.Label).Select(p => p.Box).ToList();
         var taken = new List<Rect>(widgets);
         var primary = target.Key == PrimarySurface(_surfaces.Surfaces).Key;
         if (primary && _bar is { IsVisible: true } bar)
@@ -2603,6 +2770,15 @@ public sealed class DesktopWidgetService
     private void OnWidgetScreenChanged(DesktopSurfaceService.Surface surface, UIElement element, double x, double y)
     {
         if (!_byElement.TryGetValue(element, out var definition)) return;
+
+        // A window grows to what it holds, so a widget arriving in one takes its first free spot rather than the place
+        // it had on a screen — which could stretch the window across the desktop.
+        if (WidgetSurface.IsWindow(surface.Key))
+        {
+            (x, y) = FreeSpotFor(new Size(definition.Width, definition.Height), surface);
+            Canvas.SetLeft(element, x);
+            Canvas.SetTop(element, y);
+        }
 
         // Sending a widget to a screen is an explicit choice, so this DOES rewrite where it lives — unlike a
         // monitor merely missing, which keeps the original: it joins the page that screen shows.

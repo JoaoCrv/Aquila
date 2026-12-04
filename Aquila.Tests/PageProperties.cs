@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Aquila.Models;
 using Aquila.Services;
+using FsCheck;
 using FsCheck.Xunit;
 using Xunit;
 
@@ -244,25 +245,47 @@ public sealed class PageProperties
         Assert.Equal("NEW-0001-DP1", shown.Keys.Single());
     }
 
-    /// <summary>For any pages and any screens: a screen shows at most one page, and only one of its own — except the
-    /// primary, when no screen here has any; no page is shown on two screens.</summary>
+    /// <summary>For any pages and any surfaces here — screens and page windows: each shows at most one page, and only
+    /// one of its own — except the primary screen, which shows the screens' pages when no screen here has any. A
+    /// window's page is shown in its window or nowhere: a window closed is closed, not lost. No page is shown twice.
+    /// </summary>
     [Property(MaxTest = 300)]
-    public bool A_screen_shows_one_of_its_own_pages(byte[] layout, byte connected)
+    public bool A_surface_shows_one_of_its_own_pages(byte[] layout, byte connected)
     {
-        var keys = new[] { "K0", "K1", "K2", "K3" };
+        var keys = new[] { "K0", "K1", "K2", WidgetSurface.Window(1), WidgetSurface.Window(2) };
         var pages = (layout ?? []).Take(10)
-            .Select((b, i) => On(WidgetSurface.Screen(keys[b % 4]), $"p{i}.json", b / 4 % 3)).ToList();
-        var screens = keys.Where((_, i) => (connected & (1 << i)) != 0).ToList();
-        if (screens.Count == 0) return true;
+            .Select((b, i) => On(WidgetSurface.Of(keys[b % 5]), $"p{i}.json", b / 5 % 3)).ToList();
+        var here = keys.Where((_, i) => (connected & (1 << i)) != 0).ToList();
+        var primary = here.Find(k => !WidgetSurface.IsWindow(k));
+        if (primary is null) return true;   // while widgets are on, a screen always is
 
-        var shown = DesktopLayoutService.Shown(pages, screens, screens[0], Nothing);
-        var noneHere = !pages.Any(p => screens.Contains(WidgetSurface.ScreenKeyOf(p.Surface)!));
+        var shown = DesktopLayoutService.Shown(pages, here, primary, Nothing);
+        var desktop = pages.Where(p => !WidgetSurface.IsWindow(p.Surface)).ToList();
+        var noneHere = !desktop.Exists(p => here.Contains(WidgetSurface.KeyOf(p.Surface)!));
+        bool Borrows(string key) => noneHere && key == primary && desktop.Count > 0;
 
         return shown.Values.Distinct().Count() == shown.Count
             && shown.All(pair => pages.Single(p => p.File == pair.Value) is var page
-                && (WidgetSurface.ScreenKeyOf(page.Surface) == pair.Key || (noneHere && pair.Key == screens[0])))
-            && screens.All(s => shown.ContainsKey(s) == (pages.Any(p => WidgetSurface.ScreenKeyOf(p.Surface) == s)
-                                                          || (noneHere && s == screens[0] && pages.Count > 0)));
+                && (WidgetSurface.KeyOf(page.Surface) == pair.Key
+                    || (Borrows(pair.Key) && !WidgetSurface.IsWindow(page.Surface))))
+            && here.All(s => shown.ContainsKey(s) == (pages.Any(p => WidgetSurface.KeyOf(p.Surface) == s) || Borrows(s)));
+    }
+
+    /// <summary>A surface's key comes back from the surface made of it — a screen's, whatever a monitor calls itself,
+    /// and a window's, which is its whole string.</summary>
+    [Property(MaxTest = 300)]
+    public bool A_key_comes_back_from_its_surface(NonNull<string> key) =>
+        WidgetSurface.KeyOf(WidgetSurface.Of(key.Get)) == key.Get;
+
+    [Fact]
+    public void A_window_is_told_from_a_screen()
+    {
+        Assert.Equal("window:3", WidgetSurface.KeyOf(WidgetSurface.Window(3)));
+        Assert.Equal(3, WidgetSurface.NumberOf("window:3"));
+        Assert.Null(WidgetSurface.NumberOf(ScreenA));
+        Assert.Equal("DEL-A1B2-DP1", WidgetSurface.KeyOf(ScreenA));
+        Assert.Null(WidgetSurface.KeyOf("elsewhere:1"));
+        Assert.False(WidgetSurface.IsWindow(@"MONITOR\DEL41A8\{4d36e96e-e325-11ce-bfc1-08002be10318}\0002"));
     }
 
     /// <summary>A screen's pages turn in their order and round again; one showing a page not its own starts at its

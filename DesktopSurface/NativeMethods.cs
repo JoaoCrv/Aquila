@@ -27,6 +27,7 @@ internal static class NativeMethods
 
     public const uint WsPopup = 0x80000000;
     public const uint WsDisabled = 0x08000000;
+    public const long WsMinimizeBox = 0x00020000;
 
     public const uint DwmwaExcludedFromPeek = 12;
 
