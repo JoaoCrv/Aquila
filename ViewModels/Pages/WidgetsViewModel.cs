@@ -158,7 +158,8 @@ public partial class WidgetsViewModel : ObservableObject
             { Fits: true } => "Sized to its widgets. Drag an edge to give it a size of its own.",
             _ => "A size of its own: widgets stay inside it.",
         };
-        StartHint = "A page holds widgets: temperatures, loads, network, a clock. "
+        StartHint = "A page holds widgets. The starter page has a card for each part of this machine, as the dashboard "
+            + "does — or start empty and add your own. "
             + (IsWindowChosen ? "It shows in this window." : "It shows on the desktop, behind your windows.");
 
         PageCards.Clear();
@@ -280,6 +281,15 @@ public partial class WidgetsViewModel : ObservableObject
         if (starter != "starter") EditPage();
     }
 
+    /// <summary>An empty page filled with the starter page.</summary>
+    [RelayCommand]
+    private void UseStarter()
+    {
+        if (_chosenPage is null) return;
+        _widgets.UseStarter(_chosenPage);
+        Refresh();
+    }
+
     public bool CanShow => Chosen is { Showing: false } && IsChosenConnected;
 
     [RelayCommand]
@@ -330,7 +340,8 @@ public partial class WidgetsViewModel : ObservableObject
         Refresh();
     }
 
-    /// <summary>A new window, with a page, open and in front — and chosen here, to fill.</summary>
+    /// <summary>A new window, open and in front — and chosen here, where its empty state offers the starter page.
+    /// </summary>
     [RelayCommand]
     private void NewWindow()
     {

@@ -412,7 +412,7 @@ public sealed class DesktopWidgetService
 
     /// <summary>
     /// A page after a screen's last, returned by its file: its first page is a Default page, any other "Page N". Empty,
-    /// or with the starter widgets — the Pages page's "Start your first page". Saved at once outside an edit session,
+    /// or the starter page — the Pages page's "Start your first page". Saved at once outside an edit session,
     /// like every page change here, and a step inside one.
     /// </summary>
     public string CreatePage(string screenKey, bool starter = false)
@@ -425,11 +425,21 @@ public sealed class DesktopWidgetService
         var page = NewPage(name, WidgetSurface.Of(screenKey), own.Count == 0 ? 0 : own[^1].Order + 1);
 
         _pages.Add(page);
-        if (starter) widgets.AddRange(Starter(page.Surface, page.File));
+        if (starter) widgets.AddRange(StarterOn(page));
         SaveUnlessEditing();
         Step();
         Populate();   // a screen that showed nothing shows it now
         return page.File;
+    }
+
+    /// <summary>The starter page on a page that holds nothing yet — the Pages page's offer under an empty page.</summary>
+    public void UseStarter(string file)
+    {
+        if (_pages.Find(p => p.File == file) is not { } page) return;
+        Loaded().AddRange(StarterOn(page));
+        SaveUnlessEditing();
+        Step();
+        Populate();
     }
 
     public void RenamePage(string file, string name)
@@ -558,11 +568,6 @@ public sealed class DesktopWidgetService
         var primary = PrimarySurface(surfaces).Key;
         IReadOnlyList<PageTab> Tabs(string key) =>
             [.. PagesOn(key).Select(p => new PageTab(p.File, p.Name, _shown.ContainsKey(p.File)))];
-        static Size SizeOf(DesktopSurfaceService.Surface surface)
-        {
-            var dpi = VisualTreeHelper.GetDpi(surface.Canvas);
-            return new Size(surface.Bounds.Width / dpi.DpiScaleX, surface.Bounds.Height / dpi.DpiScaleY);
-        }
 
         var screens = surfaces.Where(s => !WidgetSurface.IsWindow(s.Key))
             .Select(s => new ScreenPages(s.Key, s.Label, s.Key == primary, true, SizeOf(s), Tabs(s.Key)))
@@ -622,6 +627,13 @@ public sealed class DesktopWidgetService
                 ? new Rect(place.Left, place.Top, place.Width, place.Height) : null,
             place.Fits, place.Maximized, activate);
 
+    /// <summary>A surface's size in DIPs: its bounds are device pixels.</summary>
+    private static Size SizeOf(DesktopSurfaceService.Surface surface)
+    {
+        var dpi = VisualTreeHelper.GetDpi(surface.Canvas);
+        return new Size(surface.Bounds.Width / dpi.DpiScaleX, surface.Bounds.Height / dpi.DpiScaleY);
+    }
+
     /// <summary>What a window is called where windows are listed: "Window 2".</summary>
     private static string WindowLabel(string key) =>
         WidgetSurface.NumberOf(key) is { } number ? $"Window {number}" : key;
@@ -666,7 +678,8 @@ public sealed class DesktopWidgetService
         RefreshBarSoon();
     }
 
-    /// <summary>The Pages page's "+": a new window, with a Default page, open and in front. Returned by its key.</summary>
+    /// <summary>The Pages page's "+": a new window, open and in front, with no page yet — the Pages page then offers the
+    /// starter page or an empty one, as for a screen with none. Returned by its key.</summary>
     public string CreateWindow()
     {
         Loaded();
@@ -677,7 +690,6 @@ public sealed class DesktopWidgetService
         windows[key] = new PageWindowPlace();
         _settings.Save();
         OpenPageWindow(key);
-        CreatePage(key);
         return key;
     }
 
@@ -981,6 +993,25 @@ public sealed class DesktopWidgetService
         saved.AddRange(Starter(WidgetSurface.Screen(PrimarySurface(_surfaces.Surfaces).Key), page: string.Empty));
         SaveLayout();
         return saved;
+    }
+
+    /// <summary>
+    /// The starter page (<see cref="StarterPage"/>) on a page: in a window from its corner, in as many columns as the
+    /// screen it opens on has room for; on a screen at the top right, clear of the desktop's icons, in as many as fit
+    /// across it.
+    /// </summary>
+    private IEnumerable<DesktopWidgetDefinition> StarterOn(WidgetPage page)
+    {
+        var surface = _surfaces.Surfaces.FirstOrDefault(s => s.Key == WidgetSurface.KeyOf(page.Surface));
+        var onScreen = surface.Canvas is not null && !WidgetSurface.IsWindow(surface.Key);
+        var width = onScreen ? SizeOf(surface).Width : SystemParameters.WorkArea.Width;
+        var widgets = StarterPage.For(_aquila.State.Hardware, width - 64);
+        var (dx, dy) = onScreen && widgets.Count > 0 ? (width - 32 - widgets.Max(w => w.X + w.Width), 32.0) : (0.0, 0.0);
+        foreach (var widget in widgets)
+        {
+            (widget.Surface, widget.Page, widget.X, widget.Y) = (page.Surface, page.File, widget.X + dx, widget.Y + dy);
+            yield return widget;
+        }
     }
 
     /// <summary>The starter widgets this machine can draw, for a screen — and a page, or none for the save to find one.

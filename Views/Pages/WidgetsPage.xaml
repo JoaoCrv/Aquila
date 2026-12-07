@@ -281,9 +281,19 @@
                 <TextBlock Style="{StaticResource SettingHint}" Margin="2,8,0,8"
                            Text="Editing minimizes Aquila so you can see the desktop. Click a widget to change it; a bar at the top adds widgets, finds them, switches pages, and saves or discards your changes."/>
 
-                <TextBlock Style="{StaticResource SettingHint}" Margin="2,0,0,8"
-                           Visibility="{Binding ViewModel.IsPageEmpty, Converter={StaticResource BoolToVisibility}}"
-                           Text="No widgets on this page yet."/>
+                <!-- An empty page — a new one, or one emptied — is offered the starter page too, not only a screen
+                     with no pages (João, 2026-12-07: "New page" did not offer it). -->
+                <ui:CardControl Icon="{ui:SymbolIcon Grid24}" Margin="0,0,0,8"
+                                Visibility="{Binding ViewModel.IsPageEmpty, Converter={StaticResource BoolToVisibility}}">
+                    <ui:CardControl.Header>
+                        <StackPanel>
+                            <TextBlock Text="No widgets on this page yet"/>
+                            <TextBlock Style="{StaticResource SettingHint}"
+                                       Text="The starter page has a card for each part of this machine, as the dashboard does."/>
+                        </StackPanel>
+                    </ui:CardControl.Header>
+                    <ui:Button Content="Use the starter page" Command="{Binding ViewModel.UseStarterCommand}"/>
+                </ui:CardControl>
 
                 <!-- What is on it, in its folders. A widget that cannot draw is invisible on the desktop, and
                      invisible is indistinguishable from deleted — this is the only place the difference shows. -->
