@@ -429,6 +429,7 @@ public sealed class DesktopWidgetService
         SaveUnlessEditing();
         Step();
         Populate();   // a screen that showed nothing shows it now
+        if (starter) _surfaces.CentreWindow(WidgetSurface.KeyOf(page.Surface) ?? string.Empty);
         return page.File;
     }
 
@@ -440,6 +441,7 @@ public sealed class DesktopWidgetService
         SaveUnlessEditing();
         Step();
         Populate();
+        _surfaces.CentreWindow(WidgetSurface.KeyOf(page.Surface) ?? string.Empty);
     }
 
     public void RenamePage(string file, string name)
@@ -632,6 +634,16 @@ public sealed class DesktopWidgetService
     {
         var dpi = VisualTreeHelper.GetDpi(surface.Canvas);
         return new Size(surface.Bounds.Width / dpi.DpiScaleX, surface.Bounds.Height / dpi.DpiScaleY);
+    }
+
+    /// <summary>A screen's working area — short of the taskbar — in DIPs, from the screen's corner.</summary>
+    private static Rect WorkingAreaOf(DesktopSurfaceService.Surface surface)
+    {
+        var dpi = VisualTreeHelper.GetDpi(surface.Canvas);
+        var area = System.Windows.Forms.Screen.AllScreens.FirstOrDefault(s => s.Bounds == surface.Bounds)?.WorkingArea
+            ?? surface.Bounds;
+        return new Rect((area.Left - surface.Bounds.Left) / dpi.DpiScaleX, (area.Top - surface.Bounds.Top) / dpi.DpiScaleY,
+            area.Width / dpi.DpiScaleX, area.Height / dpi.DpiScaleY);
     }
 
     /// <summary>What a window is called where windows are listed: "Window 2".</summary>
@@ -996,17 +1008,24 @@ public sealed class DesktopWidgetService
     }
 
     /// <summary>
-    /// The starter page (<see cref="StarterPage"/>) on a page: in a window from its corner, in as many columns as the
-    /// screen it opens on has room for; on a screen at the top right, clear of the desktop's icons, in as many as fit
-    /// across it.
+    /// The starter page (<see cref="StarterPage"/>) on a page, made for the room it has. On a screen it fills its
+    /// working area — short of the taskbar, a card's gap from the edges, as the dashboard fills its window (João: the
+    /// desktop's icons may be covered) — and stands in its middle. In a window, from its corner, it is never larger than
+    /// its widgets' own size and fits the working area less the window's title bar and edges: a window is sized by its
+    /// user.
     /// </summary>
     private IEnumerable<DesktopWidgetDefinition> StarterOn(WidgetPage page)
     {
         var surface = _surfaces.Surfaces.FirstOrDefault(s => s.Key == WidgetSurface.KeyOf(page.Surface));
         var onScreen = surface.Canvas is not null && !WidgetSurface.IsWindow(surface.Key);
-        var width = onScreen ? SizeOf(surface).Width : SystemParameters.WorkArea.Width;
-        var widgets = StarterPage.For(_aquila.State.Hardware, width - 64);
-        var (dx, dy) = onScreen && widgets.Count > 0 ? (width - 32 - widgets.Max(w => w.X + w.Width), 32.0) : (0.0, 0.0);
+        var room = onScreen
+            ? Rect.Inflate(WorkingAreaOf(surface), -12, -12)
+            : new Rect(0, 0, SystemParameters.WorkArea.Width - 64, SystemParameters.WorkArea.Height - 112);
+        var widgets = StarterPage.For(_aquila.State, room.Size, fill: onScreen);
+        var (dx, dy) = onScreen && widgets.Count > 0
+            ? (room.X + Math.Max(0, (room.Width - widgets.Max(w => w.X + w.Width)) / 2),
+               room.Y + Math.Max(0, (room.Height - widgets.Max(w => w.Y + w.Height)) / 2))
+            : (0.0, 0.0);
         foreach (var widget in widgets)
         {
             (widget.Surface, widget.Page, widget.X, widget.Y) = (page.Surface, page.File, widget.X + dx, widget.Y + dy);

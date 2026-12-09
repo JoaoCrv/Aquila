@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
+using System.Windows.Threading;
 using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
 
@@ -118,6 +119,24 @@ internal sealed class PageWindow : FluentWindow, ISurfaceWindow
         _sizing = false;
         Hold();
     }
+
+    /// <summary>
+    /// Into the middle of its screen's working area, once it has taken the size of what it now holds: a window opens
+    /// empty, in the middle, and grows from its corner when the starter page fills it. In device pixels, so a screen's
+    /// scaling cannot put it off centre. Left as it is while maximized.
+    /// </summary>
+    public void Centre() => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+    {
+        if (WindowState != WindowState.Normal || PresentationSource.FromVisual(this) is not { CompositionTarget: { } target })
+            return;
+
+        var size = target.TransformToDevice.Transform(new Vector(ActualWidth, ActualHeight));
+        var hwnd = new WindowInteropHelper(this).Handle;
+        var work = System.Windows.Forms.Screen.FromHandle(hwnd).WorkingArea;
+        NativeMethods.SetWindowPos(hwnd, IntPtr.Zero,
+            work.Left + (int)Math.Max(0, (work.Width - size.X) / 2), work.Top + (int)Math.Max(0, (work.Height - size.Y) / 2),
+            0, 0, NativeMethods.SwpNoSize | NativeMethods.SwpNoZOrder | NativeMethods.SwpNoActivate);
+    });
 
     /// <summary>What the title bar and the taskbar say — the page on show.</summary>
     public void Retitle(string text) => Title = _bar.Title = text;

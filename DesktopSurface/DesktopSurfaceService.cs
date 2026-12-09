@@ -116,6 +116,10 @@ public sealed class DesktopSurfaceService(Func<IDesktopAnchor> anchorFactory,
         if (_editing) window.SetEditing(true);
     }
 
+    /// <summary>Puts an open page window in the middle of its screen, once it has taken its new size; nothing for a key
+    /// that is not an open window.</summary>
+    public void CentreWindow(string key) => _windows.Find(w => w.Key == key)?.Centre();
+
     /// <summary>Closes a page window, as the app — the user did not close it, so <see cref="WindowClosed"/> stays quiet.
     /// </summary>
     public void CloseWindow(string key)
