@@ -505,8 +505,8 @@
       },
       "Serilog": {
         "type": "Transitive",
-        "resolved": "4.3.0",
-        "contentHash": "+cDryFR0GRhsGOnZSKwaDzRRl4MupvJ42FhCE4zhQRVanX0Jpg6WuCBk59OVhVDPmab1bB+nRykAnykYELA9qQ=="
+        "resolved": "4.4.2",
+        "contentHash": "EHiwlKBDv4JwehMjA9PAFyWVLAuWaxQIwj22mDsBuNC4CQlSWNld7G4b/zI945Im/sgcW+IcBzljCGg8D9kkng=="
       },
       "Serilog.Extensions.Hosting": {
         "type": "Transitive",
@@ -531,10 +531,10 @@
       },
       "Serilog.Sinks.File": {
         "type": "Transitive",
-        "resolved": "7.0.0",
-        "contentHash": "fKL7mXv7qaiNBUC71ssvn/dU0k9t0o45+qm2XgKAlSt19xF+ijjxyA3R6HmCgfKEKwfcfkwWjayuQtRueZFkYw==",
+        "resolved": "8.0.0",
+        "contentHash": "qqLAP6BHLoOLsrwC/zsAFu/D60EyCUNyeYKtXkfF1nP6wVcJIlWRrE8hSZhpjeRrHgpL53lB+BSd1iKgITJ6AA==",
         "dependencies": {
-          "Serilog": "4.2.0"
+          "Serilog": "4.4.2"
         }
       },
       "System.IO.FileSystem.AccessControl": {
@@ -634,7 +634,7 @@
           "LibreHardwareMonitorLib": "[0.9.6, )",
           "Microsoft.Extensions.Hosting": "[10.0.15, )",
           "Serilog.Extensions.Hosting": "[10.0.0, )",
-          "Serilog.Sinks.File": "[7.0.0, )",
+          "Serilog.Sinks.File": "[8.0.0, )",
           "TaskScheduler": "[2.12.2, )",
           "Velopack": "[1.2.161, )",
           "WPF-UI": "[4.3.0, )",
