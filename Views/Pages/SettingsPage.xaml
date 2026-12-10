@@ -251,31 +251,6 @@
             <ui:ToggleSwitch IsChecked="{Binding ViewModel.DashboardMode}" />
         </ui:CardControl>
 
-        <!-- ── Dashboard ───────────────────────────────────────────────────────────────────────── -->
-        <TextBlock Style="{StaticResource SectionHeading}" Text="Dashboard" />
-
-        <!-- Still an expander: eight switches over the same thing are one decision made eight times, not
-             eight settings. As separate cards they would be the longest section on the page. -->
-        <ui:CardExpander Icon="{ui:SymbolIcon Grid24}">
-            <ui:CardExpander.Header>
-                <StackPanel>
-                    <TextBlock Text="Visible cards" />
-                    <TextBlock Style="{StaticResource SettingHint}" Text="Hidden cards are excluded from the layout entirely." />
-                </StackPanel>
-            </ui:CardExpander.Header>
-
-            <StackPanel Margin="0,4,0,0">
-                <ui:ToggleSwitch Content="CPU" IsChecked="{Binding ViewModel.ShowCpuCard}" />
-                <ui:ToggleSwitch Margin="0,6,0,0" Content="Memory" IsChecked="{Binding ViewModel.ShowMemoryCard}" />
-                <ui:ToggleSwitch Margin="0,6,0,0" Content="GPU" IsChecked="{Binding ViewModel.ShowGpuCard}" />
-                <ui:ToggleSwitch Margin="0,6,0,0" Content="Network" IsChecked="{Binding ViewModel.ShowNetworkCard}" />
-                <ui:ToggleSwitch Margin="0,6,0,0" Content="Storage" IsChecked="{Binding ViewModel.ShowStorageCard}" />
-                <ui:ToggleSwitch Margin="0,6,0,0" Content="Temperatures" IsChecked="{Binding ViewModel.ShowTemperaturesCard}" />
-                <ui:ToggleSwitch Margin="0,6,0,0" Content="Power" IsChecked="{Binding ViewModel.ShowPowerCard}" />
-                <ui:ToggleSwitch Margin="0,6,0,0" Content="Fans" IsChecked="{Binding ViewModel.ShowFansCard}" />
-            </StackPanel>
-        </ui:CardExpander>
-
         <!-- ── Diagnostics ─────────────────────────────────────────────────────────────────────── -->
         <TextBlock Style="{StaticResource SectionHeading}" Text="Diagnostics" />
 

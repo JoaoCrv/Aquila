@@ -82,15 +82,6 @@ public class AppSettings
     /// </summary>
     public Dictionary<string, string> Thresholds { get; set; } = [];
 
-    public bool ShowCpuCard          { get; set; } = true;
-    public bool ShowMemoryCard       { get; set; } = true;
-    public bool ShowNetworkCard      { get; set; } = true;
-    public bool ShowTemperaturesCard { get; set; } = true;
-    public bool ShowPowerCard        { get; set; } = true;
-    public bool ShowFansCard         { get; set; } = true;
-    public bool ShowGpuCard          { get; set; } = true;
-    public bool ShowStorageCard      { get; set; } = true;
-
     public double DashboardWindowLeft   { get; set; } = double.NaN;
     public double DashboardWindowTop    { get; set; } = double.NaN;
     public double DashboardWindowWidth  { get; set; } = 900;

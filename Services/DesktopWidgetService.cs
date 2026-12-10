@@ -2776,9 +2776,10 @@ public sealed class DesktopWidgetService
     ///
     /// Matched by interface rather than by a switch over kinds. That switch was the one place a new widget
     /// could break without a compiler error: an unlisted kind simply would not match, and its piece would
-    /// keep updating after the widget was gone.
+    /// keep updating after the widget was gone. Public for whatever else lays out what <see cref="Build"/> makes —
+    /// the app's Home.
     /// </summary>
-    private static void DetachSensor(UIElement widget)
+    public static void DetachSensor(UIElement widget)
     {
         if (widget is Border { Child: LabeledTile { Tile: ISensorPiece piece } })
             piece.Sensor = null;

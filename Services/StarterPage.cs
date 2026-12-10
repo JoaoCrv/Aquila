@@ -47,8 +47,7 @@ public static class StarterPage
     /// </summary>
     public static List<DesktopWidgetDefinition> For(AquilaState state, Size room, bool fill)
     {
-        var cards = Cards(state).Select(card => (card.Folder, Rows: Present(card.Rows), Extras: Present(card.Extras)))
-            .Where(card => card.Rows.Count > 0).ToArray();
+        var cards = Shown(state);
         if (cards.Length == 0) return [];
 
         // MaxBy keeps the first of equals: of the column counts that fit whole at their own size, the fewest.
@@ -57,6 +56,38 @@ public static class StarterPage
                 fill ? WidgetScale.Most : 1)))
             .MaxBy(fit => fit.Item2);
 
+        var page = Deck(rows);
+        foreach (var widget in page)
+            (widget.X, widget.Y, widget.Width, widget.Height) = (widget.X * scale, widget.Y * scale, widget.Width * scale, widget.Height * scale);
+        return page;
+    }
+
+    /// <summary>
+    /// The page for a width that scrolls — the app's Home — at its widgets' own size: the dashboard's deck in as many
+    /// columns as <paramref name="width"/> holds, counted to the nearest so that fitting it to the width grows or
+    /// shrinks it least, and at least one.
+    /// </summary>
+    public static List<DesktopWidgetDefinition> Across(AquilaState state, double width)
+    {
+        var cards = Shown(state);
+        if (cards.Length == 0) return [];
+
+        var columns = Math.Clamp((int)Math.Round((width + Gap) / (Card + Gap)), 1, cards.Length);
+        return Deck([.. cards.Chunk(columns)]);
+    }
+
+    /// <summary>A card: its folder, the rows it always shows, and those it takes where its row leaves room.</summary>
+    private sealed record CardRows(string Folder, List<DesktopWidgetDefinition[]> Rows,
+        List<DesktopWidgetDefinition[]> Extras);
+
+    /// <summary>The cards this machine fills, with only the widgets it reads.</summary>
+    private static CardRows[] Shown(AquilaState state) =>
+        [.. Cards(state).Select(card => new CardRows(card.Folder, Present(card.Rows), Present(card.Extras)))
+            .Where(card => card.Rows.Count > 0)];
+
+    /// <summary>Rows of cards laid from (0, 0) at their widgets' own size, the cards of a row as tall as its tallest.</summary>
+    private static List<DesktopWidgetDefinition> Deck(CardRows[][] rows)
+    {
         var page = new List<DesktopWidgetDefinition>();
         var top = 0.0;
         foreach (var row in rows)
@@ -85,8 +116,6 @@ public static class StarterPage
             }
             top += height + Gap;
         }
-        foreach (var widget in page)
-            (widget.X, widget.Y, widget.Width, widget.Height) = (widget.X * scale, widget.Y * scale, widget.Width * scale, widget.Height * scale);
         return page;
     }
 

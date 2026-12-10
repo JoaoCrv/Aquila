@@ -5,18 +5,11 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-    xmlns:controls="clr-namespace:Aquila.Controls"
-    xmlns:cards="clr-namespace:Aquila.Controls.Cards"
     Style="{StaticResource BasePageStyle}"
     Title="DashboardPage"
     mc:Ignorable="d">
 
     <Page.Resources>
-        <Style TargetType="ui:Card" BasedOn="{StaticResource {x:Type ui:Card}}">
-            <Setter Property="VerticalAlignment"        Value="Stretch"/>
-            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
-        </Style>
-
         <!-- Header chip. Bordered, unlike the old plain fill: with a page title now beside them these
              have to read as belonging to the header rather than floating over the cards. -->
         <Style x:Key="HeaderChip" TargetType="Border">
@@ -31,7 +24,7 @@
 
     </Page.Resources>
 
-    <StackPanel>
+    <StackPanel x:Name="Root">
 
         <!-- Header: the page's name on the left, its standing facts on the right.
              The chips used to sit alone against the right edge, which made them read as a notification
@@ -72,56 +65,11 @@
             </StackPanel>
         </Grid>
 
-        <controls:ResponsiveCardPanel Gap="8" MinCardWidth="320">
-
-            <!-- ── CPU card ─────────────────────────────────────────── -->
-            <cards:CpuCard Cpu="{Binding ViewModel.Hardware.Cpus[0]}"
-                           Visibility="{Binding ViewModel.ShowCpuCard}"/>
-
-            <!-- ── GPU cards ─────────────────────────────────────────── -->
-            <cards:GpuCard Gpu="{Binding ViewModel.Gpu1}"
-                           Visibility="{Binding ViewModel.Gpu1, Converter={StaticResource NullToCollapsed}}"/>
-            <cards:GpuCard Gpu="{Binding ViewModel.Gpu2}"
-                           Visibility="{Binding ViewModel.Gpu2, Converter={StaticResource NullToCollapsed}}"/>
-
-            <!-- ── RAM card ──────────────────────────────────────────── -->
-            <cards:RamCard Memory="{Binding ViewModel.Hardware.Memory}"
-                           Visibility="{Binding ViewModel.ShowMemoryCard}"/>
-
-            <!-- ── Network card ──────────────────────────────────────── -->
-            <cards:NetworkCard Network="{Binding ViewModel.Hardware.Networks[0]}"
-                               Visibility="{Binding ViewModel.ShowNetworkCard}"/>
-
-            <!-- ── Storage cards (one slot per drive) ───────────────── -->
-            <cards:StorageCard Storage="{Binding ViewModel.Storage1}"
-                               Visibility="{Binding ViewModel.Storage1, Converter={StaticResource NullToCollapsed}}"/>
-            <cards:StorageCard Storage="{Binding ViewModel.Storage2}"
-                               Visibility="{Binding ViewModel.Storage2, Converter={StaticResource NullToCollapsed}}"/>
-            <cards:StorageCard Storage="{Binding ViewModel.Storage3}"
-                               Visibility="{Binding ViewModel.Storage3, Converter={StaticResource NullToCollapsed}}"/>
-            <cards:StorageCard Storage="{Binding ViewModel.Storage4}"
-                               Visibility="{Binding ViewModel.Storage4, Converter={StaticResource NullToCollapsed}}"/>
-
-            <!-- ── Temperatures card ─────────────────────────────────── -->
-            <cards:TemperaturesCard
-                Temperatures="{Binding ViewModel.Hardware.Motherboard.Temperature}"
-                DieTemperature="{Binding ViewModel.Hardware.Cpus[0].Temperature.Primary}"
-                Visibility="{Binding ViewModel.ShowTemperaturesCard}"/>
-
-            <!-- ── Fans card ─────────────────────────────────────────── -->
-            <cards:FansCard FanRows="{Binding ViewModel.FanRows}"
-                            CpuFan="{Binding ViewModel.Hardware.Motherboard.CpuFan}"
-                            Visibility="{Binding ViewModel.ShowFansCard}"/>
-
-            <!-- ── Power card ────────────────────────────────────────── -->
-            <cards:PowerCard
-                TotalPower="{Binding ViewModel.Hardware.TotalPower}"
-                CpuPower="{Binding ViewModel.Hardware.Cpus[0].Power.Package}"
-                Gpu1Power="{Binding ViewModel.Gpu1.Power.Package}"
-                Gpu2Power="{Binding ViewModel.Gpu2.Power.Package}"
-                Visibility="{Binding ViewModel.ShowPowerCard}"/>
-
-        </controls:ResponsiveCardPanel>
+        <!-- The summary: the starter page, drawn by the same widgets as every page (docs/paginas-passo-3). Laid at
+             its widgets' own size and fitted to the width, so the page scrolls as the cards did. -->
+        <Viewbox Stretch="Uniform">
+            <Canvas x:Name="Summary"/>
+        </Viewbox>
 
     </StackPanel>
 

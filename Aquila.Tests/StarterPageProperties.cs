@@ -121,6 +121,18 @@ public sealed class StarterPageProperties
                 || Math.Abs(page.Max(w => w.Y + w.Height) - test.Room.Height) < 1e-6;
         });
 
+    /// <summary>The Home's summary at its widgets' own size for any width — the Viewbox it sits in fits it to the
+    /// width — its cards as apart as a page's.</summary>
+    [Property(MaxTest = 300)]
+    public Property The_home_is_laid_at_its_widgets_own_size() =>
+        Prop.ForAll(Machines(), test =>
+        {
+            var page = StarterPage.Across(Machine(test.Machine), test.Room.Width);
+            var plates = page.Where(w => w.Kind == DesktopWidgetKind.Backdrop).ToList();
+            return Scales(page).All(scale => Math.Abs(scale - 1) < 1e-9)
+                && plates.All(a => plates.All(b => ReferenceEquals(a, b) || Rect.Intersect(Box(a), Box(b)).IsEmpty));
+        });
+
     /// <summary>The dashboard's deck: the cards of a row start together and end together.</summary>
     [Property(MaxTest = 300)]
     public Property A_rows_cards_are_one_height() =>
