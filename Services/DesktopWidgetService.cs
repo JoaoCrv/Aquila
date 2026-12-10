@@ -415,7 +415,7 @@ public sealed class DesktopWidgetService
     /// or the starter page — the Pages page's "Start your first page". Saved at once outside an edit session,
     /// like every page change here, and a step inside one.
     /// </summary>
-    public string CreatePage(string screenKey, bool starter = false)
+    public string CreatePage(string screenKey, bool starter = false, string preset = "")
     {
         var widgets = Loaded();
         var own = PagesOn(screenKey);
@@ -425,7 +425,7 @@ public sealed class DesktopWidgetService
         var page = NewPage(name, WidgetSurface.Of(screenKey), own.Count == 0 ? 0 : own[^1].Order + 1);
 
         _pages.Add(page);
-        if (starter) widgets.AddRange(StarterOn(page));
+        if (starter) widgets.AddRange(StarterOn(page, preset));
         SaveUnlessEditing();
         Step();
         Populate();   // a screen that showed nothing shows it now
@@ -703,6 +703,15 @@ public sealed class DesktopWidgetService
         _settings.Save();
         OpenPageWindow(key);
         return key;
+    }
+
+    /// <summary>The Home's "Customize": its summary copied into a new window, in the preset the Home draws it in — the
+    /// user's from then on, a page like any other. Every press makes another. Returned by the window's key and the
+    /// page's file, for edit mode to open on it.</summary>
+    public (string Window, string Page) CustomizeHome()
+    {
+        var window = CreateWindow();
+        return (window, CreatePage(window, starter: true, _settings.Current.DashboardPresetId));
     }
 
     /// <summary>Opens a window from the Pages page — or brings it to the front, if it is open.</summary>
@@ -1014,7 +1023,7 @@ public sealed class DesktopWidgetService
     /// its widgets' own size and fits the working area less the window's title bar and edges: a window is sized by its
     /// user.
     /// </summary>
-    private IEnumerable<DesktopWidgetDefinition> StarterOn(WidgetPage page)
+    private IEnumerable<DesktopWidgetDefinition> StarterOn(WidgetPage page, string preset = "")
     {
         var surface = _surfaces.Surfaces.FirstOrDefault(s => s.Key == WidgetSurface.KeyOf(page.Surface));
         var onScreen = surface.Canvas is not null && !WidgetSurface.IsWindow(surface.Key);
@@ -1029,6 +1038,7 @@ public sealed class DesktopWidgetService
         foreach (var widget in widgets)
         {
             (widget.Surface, widget.Page, widget.X, widget.Y) = (page.Surface, page.File, widget.X + dx, widget.Y + dy);
+            widget.Preset = preset;
             yield return widget;
         }
     }

@@ -452,6 +452,17 @@ public partial class WidgetsViewModel : ObservableObject
         _widgets.OpenAddMenu();
     }
 
+    /// <summary>The Home's Customize: its summary copied into a new window, and edit mode on it at once — the button
+    /// promises editing, not a window. A session already open moves to it; the copy is made before, so Discard keeps
+    /// it.</summary>
+    public void CustomizeHome()
+    {
+        if (!ShowOnDesktop) ShowOnDesktop = true;
+        (_chosenScreen, _chosenPage) = _widgets.CustomizeHome();
+        Refresh();
+        EditPage();
+    }
+
     /// <summary>Edit mode on the chosen page: shown on its screen, whose pages the bar's tabs then are.</summary>
     [RelayCommand]
     private void EditPage()
