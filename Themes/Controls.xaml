@@ -310,8 +310,8 @@
          piece of text is, so the eye finds the numbers without hunting.
 
          The rule that keeps it from reading as a mistake: a reading and its
-         unit are ONE thing. "51" and "°C" are always set together — see
-         CardBigUnit, and the unit Run inside StatBox.
+         unit are ONE thing. "51" and "°C" are always set together, in one
+         face.
 
          Tabular figures matter independently of the face. A value changes
          every second, and proportional digits would shift whatever sits
@@ -328,59 +328,13 @@
         <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
     </Style>
 
-    <!-- The card's headline reading, promoted out of the stat row into the header. -->
-    <Style x:Key="CardBigValue" TargetType="TextBlock" BasedOn="{StaticResource MonoValue}">
-        <Setter Property="FontSize" Value="26"/>
-        <Setter Property="LineHeight" Value="27"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-
-    <!-- Unit beside a big value: present, but never competing with the number. Monospaced like the
-         number it belongs to — "31" and "%" are one reading, and splitting a single reading across two
-         typefaces is the one place the mixture reads as a mistake rather than as a convention. -->
-    <Style x:Key="CardBigUnit" TargetType="TextBlock" BasedOn="{StaticResource MonoValue}">
-        <Setter Property="FontSize" Value="12"/>
-        <Setter Property="FontWeight" Value="Normal"/>
-        <Setter Property="Opacity" Value="0.40"/>
-        <Setter Property="Margin" Value="1,0,0,3"/>
-        <Setter Property="VerticalAlignment" Value="Bottom"/>
-    </Style>
-
-    <!-- ════════════════════════════════════════════════════════════════
-         Card header icon
-
-         Colour identifies nothing here — the icon does. The chip is tinted
-         with the preset's track so it reads as part of the card rather
-         than as a status light.
-         ════════════════════════════════════════════════════════════════ -->
-
-    <Style x:Key="CardIconChip" TargetType="Border">
-        <Setter Property="Width" Value="26"/>
-        <Setter Property="Height" Value="26"/>
-        <Setter Property="CornerRadius" Value="6"/>
-        <Setter Property="Background" Value="{DynamicResource Aquila.Scheme.Track}"/>
-        <Setter Property="VerticalAlignment" Value="Top"/>
-    </Style>
-
     <Style x:Key="ChipName" TargetType="TextBlock">
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
     </Style>
 
-    <Style x:Key="RowLabel" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="11"/>
-        <Setter Property="Opacity" Value="0.50"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-
-    <Style x:Key="RowValue" TargetType="TextBlock" BasedOn="{StaticResource MonoValue}">
-        <Setter Property="FontSize" Value="12"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="HorizontalAlignment" Value="Right"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-
+    <!-- The Storage page's stat boxes; StatBoxValue is also the Number widget's text. -->
     <Style x:Key="StatBox" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
         <Setter Property="CornerRadius" Value="6"/>
@@ -407,7 +361,6 @@
         <Setter Property="Margin" Value="0,5"/>
     </Style>
 
-    <!-- The bars are not styled here any more. The ThinBar progress-bar template and its AccentBar were the cards'
-         bars until docs/graficos-proprios: every bar is now drawn by the drawing framework (BarFill, ValueBar), over
-         the dashboard's track, in the colour its page gives it. -->
+    <!-- The bars are not styled here: every bar is drawn by the drawing framework (BarFill, ValueBar), over the
+         dashboard's track, in the colour its page gives it. -->
 </ResourceDictionary>

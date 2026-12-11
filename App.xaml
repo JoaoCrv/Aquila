@@ -21,16 +21,14 @@
                 <ResourceDictionary Source="Themes/Controls.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- Converters used by more than one file, declared once. Each card carried its own
-                 WidthThreshold and Intensity, thirty declarations in all, and two keys were spelled two
-                 ways (BoolToVisibility / BoolToVisibilityConverter), so markup could not move between
-                 files without its converters being renamed. A converter one file uses stays in that file. -->
+            <!-- Converters used by more than one file, declared once. The old dashboard's cards each
+                 carried their own, thirty declarations in all, and two keys were spelled two ways
+                 (BoolToVisibility / BoolToVisibilityConverter), so markup could not move between files
+                 without its converters being renamed. A converter one file uses stays in that file. -->
             <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
             <helpers:IntensityBrushConverter x:Key="Intensity"/>
             <helpers:MatchConverter x:Key="Match"/>
             <helpers:NullToCollapsedConverter x:Key="NullToCollapsed"/>
-            <helpers:ThroughputConverter x:Key="Throughput"/>
-            <helpers:WidthThresholdConverter x:Key="WidthThreshold"/>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

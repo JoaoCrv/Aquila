@@ -13,7 +13,7 @@ public interface IFollowsSchemeTrack
 
 /// <summary>
 /// The dashboard's bar track — <c>Aquila.Scheme.Track</c>, which the dashboard's preset publishes — followed live by a
-/// piece with no track of its own: a card's meter, which is never dressed, and any widget before it is.
+/// piece with no track of its own: the app's own bars, which are never dressed, and any widget before it is.
 ///
 /// One home for what each bar piece used to do for itself: the meter, the bars and the list each set that key as a
 /// resource of their own so the bars inside would find it, and the Number followed it through a property of its own.

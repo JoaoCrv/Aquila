@@ -150,9 +150,9 @@ public sealed class Preset : INotifyPropertyChanged
     /// <summary>
     /// Renames a ramp IN PLACE, keeping its position.
     ///
-    /// The dictionary is rebuilt rather than re-keyed, because position carries meaning here: Publish maps
-    /// Series1/2/3 onto the ramps in order, and a widget that names no ramp takes them the same way. Simply
-    /// removing and re-adding would move the ramp to the end and silently repaint two other series.
+    /// The dictionary is rebuilt rather than re-keyed, because position carries meaning here: a widget that
+    /// names no ramp takes its lines' ramps in order, and Publish takes Series1 from the first. Simply
+    /// removing and re-adding would move the ramp to the end and silently repaint other series.
     ///
     /// Refuses a blank name and refuses a collision, and says so rather than throwing: the caller is a text
     /// box, where a half-typed name is a normal thing to be holding for a moment.

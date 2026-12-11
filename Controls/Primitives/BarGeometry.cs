@@ -74,33 +74,6 @@ public static class BarGeometry
     }
 
     /// <summary>
-    /// A bar split into consecutive parts, one per share, from where the bar fills: each the share of the track's
-    /// length, laid end to end and held to the track — a share below nothing is nothing, and the parts stop where the
-    /// track does, so shares that add up to more than the whole never draw past it.
-    /// </summary>
-    public static Rect[] Segments(Rect track, IReadOnlyList<double> shares, Orientation orientation)
-    {
-        var parts = new Rect[shares.Count];
-        var horizontal = orientation == Orientation.Horizontal;
-        var length = horizontal ? track.Width : track.Height;
-        var done = 0d;
-
-        for (var i = 0; i < parts.Length; i++)
-        {
-            var share = double.IsNaN(shares[i]) ? 0 : Math.Max(0, shares[i]);
-            var from = Math.Min(done, length);
-            var to = Math.Min(done + share * length, length);
-            done += share * length;
-
-            parts[i] = horizontal
-                ? new Rect(track.X + from, track.Y, to - from, track.Height)
-                : new Rect(track.X, track.Bottom - to, track.Width, to - from);
-        }
-
-        return parts;
-    }
-
-    /// <summary>
     /// How strong a fading bar is where it starts (<see cref="BarLook.Fade"/>); its tip has its whole colour. A quarter
     /// and not nothing: faded to nothing, a short bar would seem to start halfway along, and a reading at rest would
     /// show no bar at all — what <see cref="Least"/> exists to prevent.

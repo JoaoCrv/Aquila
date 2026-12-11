@@ -15,8 +15,7 @@ namespace Aquila.Controls;
 /// The Bars widget: one to sixteen readings as bars, lying down or standing up, their names and numbers where the
 /// widget says (<see cref="ReadingsAt"/>) — beside or above each bar, at the end of the title's line, in a legend under
 /// the bars, or nowhere: the chart's own choice, with the places bars have (docs/widget-barras). It took over from the
-/// meter — one bar lying down, its number beside — and from the old Bars, whose layouts open as they were; the
-/// dashboard's cards keep their own <see cref="SensorMeter"/>.
+/// meter — one bar lying down, its number beside — and from the old Bars, whose layouts open as they were.
 ///
 /// Each bar is a <see cref="BarFill"/> on its own reading's scale, coloured by its own state through its own ramp. With
 /// <see cref="ColourByReading"/> it is painted in the colour of each limit it has passed, a VU meter's; with

@@ -13,9 +13,7 @@
       mc:Ignorable="d">
 
     <Page.Resources>
-        <helpers:NullToCollapsedConverter  x:Key="NullToCollapsedConverter"/>
         <helpers:ThroughputConverter       x:Key="ThroughputConverter"/>
-        <helpers:IntensityBrushConverter   x:Key="Intensity"/>
         <helpers:DataGbConverter           x:Key="DataGbConverter"/>
     </Page.Resources>
 

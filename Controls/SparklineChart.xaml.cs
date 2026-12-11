@@ -8,14 +8,13 @@ using Aquila.Models;
 namespace Aquila.Controls;
 
 /// <summary>
-/// A sparkline with the area under it: one series, or two on one scale (a download and its upload) — the trend in the
-/// dashboard's cards and the storage page. The Chart widget is <see cref="ChartTile"/>; this piece is the cards' alone,
-/// and takes its look from the same translation (<see cref="PlotDress"/>).
+/// A sparkline with the area under it: one series, or two on one scale (a drive's reads and writes) — the Storage
+/// page's trend. The Chart widget is <see cref="ChartTile"/>; this piece takes its look from the same translation
+/// (<see cref="PlotDress"/>).
 ///
-/// Drawn by <see cref="LinePlot"/>. This piece only says, in the terms the cards already use — the readings, their
-/// colours, the top of the scale — what the plot should draw; it draws nothing itself and keeps nothing of its own. It
-/// was a LiveCharts chart until docs/graficos-proprios. Its style properties went when the widgets stopped wearing it
-/// (docs/widget-grafico): no card ever set one, so the look is the one the cards always had.
+/// Drawn by <see cref="LinePlot"/>. This piece only says — the readings and their colours — what the plot should draw;
+/// it draws nothing itself and keeps nothing of its own. Its scale runs from nought to a top fitted to the readings. It
+/// was the old dashboard cards' chart, a LiveCharts one until docs/graficos-proprios, and lost what only they set.
 ///
 /// Every property is applied in place, the series included: nothing is rebuilt, so a line never restarts from empty
 /// because a colour changed.
@@ -24,8 +23,7 @@ namespace Aquila.Controls;
 /// <code>
 /// &lt;controls:SparklineChart Height="64"
 ///     Values="{Binding CpuUsageHistory}"
-///     SeriesColor="{DynamicResource Aquila.Scheme.Series1}"
-///     MaxY="100"/&gt;
+///     SeriesColor="{DynamicResource Aquila.Scheme.Series1}"/&gt;
 /// </code>
 /// </example>
 public partial class SparklineChart : UserControl
@@ -34,7 +32,7 @@ public partial class SparklineChart : UserControl
     /// </summary>
     private static readonly Brush Unpainted = Frozen(Color.FromRgb(0x60, 0xCD, 0xFF));
 
-    /// <summary>The cards' look: a 1.5 px line over an area fading from 30%, half smoothed, no dots.</summary>
+    /// <summary>Its look: a 1.5 px line over an area fading from 30%, half smoothed, no dots.</summary>
     private static readonly LineLook Look = PlotDress.Look(1.5, ChartFill.Gradient, 0.30, 0.5, 0);
 
     /// <summary>How many readings fit across — the last of them are drawn: a sensor's whole default history.</summary>
@@ -44,7 +42,6 @@ public partial class SparklineChart : UserControl
 
     public static readonly DependencyProperty ValuesProperty = Register<IReadOnlyCollection<double>?>(nameof(Values), null);
     public static readonly DependencyProperty SeriesColorProperty = Register<Brush?>(nameof(SeriesColor), null);
-    public static readonly DependencyProperty MaxYProperty = Register(nameof(MaxY), double.NaN);
     public static readonly DependencyProperty SecondValuesProperty = Register<IReadOnlyCollection<double>?>(nameof(SecondValues), null);
     public static readonly DependencyProperty SecondColorProperty = Register<Brush?>(nameof(SecondColor), null);
 
@@ -68,13 +65,6 @@ public partial class SparklineChart : UserControl
         set => SetValue(SeriesColorProperty, value);
     }
 
-    /// <summary>The top of a scale from nought. Unset (<c>NaN</c>), the top is fitted to the readings.</summary>
-    public double MaxY
-    {
-        get => (double)GetValue(MaxYProperty);
-        set => SetValue(MaxYProperty, value);
-    }
-
     /// <summary>An optional second series, on the same scale.</summary>
     public IReadOnlyCollection<double>? SecondValues
     {
@@ -92,12 +82,12 @@ public partial class SparklineChart : UserControl
     public SparklineChart()
     {
         InitializeComponent();
-        (Plot.Window, Plot.Look) = (Window, Look);
+        (Plot.Window, Plot.Look, Plot.RangeMin) = (Window, Look, 0d);
         Translate();
     }
 
     /// <summary>
-    /// Says the lines and the scale to the plot again. Every property lands here, because each is a plain assignment:
+    /// Says the lines to the plot again. Every property lands here, because each is a plain assignment:
     /// the plot draws again for what changed and never rebuilds anything — new lines of the same readings are the same
     /// lines repainted.
     /// </summary>
@@ -109,8 +99,6 @@ public partial class SparklineChart : UserControl
         if (ListOf(Values) is { } first) lines.Add(new PlotLine(first, SeriesColor ?? Unpainted));
         if (ListOf(SecondValues) is { } second) lines.Add(new PlotLine(second, SecondColor ?? Unpainted));
         if (Plot.Lines is not { } drawn || !drawn.SequenceEqual(lines)) Plot.Lines = lines;
-
-        (Plot.RangeMin, Plot.RangeMax) = (0d, MaxY);
     }
 
     /// <summary>The series as the plot reads it. Every caller hands over a sensor's history, which is a list already

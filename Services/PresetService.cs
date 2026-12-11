@@ -217,13 +217,13 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
     ///
     /// This is the one place a preset is published globally, and it is not a contradiction of resolving
     /// them per widget: a widget is dressed individually because each one may wear a different preset,
-    /// while the app's own surfaces — the dashboard's cards, the pages, the pills — are a SINGLE surface
-    /// and share one. Publishing is simply how a static XAML subtree gets dressed without every element
-    /// resolving a preset in code.
+    /// while the app's own surfaces — the pages, the pills — are a SINGLE surface and share one.
+    /// Publishing is simply how a static XAML subtree gets dressed without every element resolving a
+    /// preset in code.
     ///
-    /// The three series slots map onto the preset's ramps in order, by the rule a widget's own lines
-    /// follow (<see cref="Preset.RampNameFor"/>): a card asking for Series2 is asking for the second ramp,
-    /// and past the ramps the preset declares it gets primary.
+    /// Series1 is the preset's first ramp, by the rule a widget's own lines follow
+    /// (<see cref="Preset.RampNameFor"/>). Series2 and Series3 went with the old dashboard's cards, the
+    /// only surfaces that drew a second and third line.
     ///
     /// WPF's resources are hierarchical, so a second surface with a preset of its own would publish the
     /// same keys into its own scope and override these for everything inside it. Nothing here has to
@@ -243,8 +243,6 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
         resources["Aquila.Scheme.Critical"] = HexBrush.From(primary.Critical);
 
         resources["Aquila.Scheme.Series1"] = HexBrush.From(preset.RampFor(null, 0).Normal);
-        resources["Aquila.Scheme.Series2"] = HexBrush.From(preset.RampFor(null, 1).Normal);
-        resources["Aquila.Scheme.Series3"] = HexBrush.From(preset.RampFor(null, 2).Normal);
 
         // A reading at rest, which is what an unjudged value shows.
         resources["Aquila.Scheme.Accent"] = HexBrush.From(primary.Normal);

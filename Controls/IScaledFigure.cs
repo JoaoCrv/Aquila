@@ -7,8 +7,7 @@ namespace Aquila.Controls;
 ///
 /// The preset's sizes are multiplied before they arrive; these the piece multiplies itself, because only the piece
 /// knows them. Matched structurally like the style interfaces, so a piece with nothing of its own to scale simply
-/// does not implement it. At 1 every piece draws exactly what it drew before there was a scale — which is also what
-/// the dashboard's cards, which never set one, go on drawing.
+/// does not implement it. At 1 every piece draws exactly what it drew before there was a scale.
 ///
 /// Not called Scale: a chart already has a Scale, the way its vertical axis is decided.
 /// </summary>

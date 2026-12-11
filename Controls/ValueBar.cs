@@ -5,13 +5,12 @@ namespace Aquila.Controls;
 
 /// <summary>
 /// A bar for a value handed over by binding — <see cref="Value"/> between <see cref="Minimum"/> and
-/// <see cref="Maximum"/> — over the dashboard's track: a card's VRAM, a fan's duty, a drive's capacity, the title
-/// bar's pills.
+/// <see cref="Maximum"/> — over the dashboard's track: a drive's capacity, the title bar's pills.
 ///
 /// What the ProgressBar on the ThinBar template was, drawn by <see cref="BarFill"/>: it travels at the pace instead of
 /// jumping, never draws shorter than the least share, and is drawn rather than laid out. Its colour is the
 /// <see cref="BarFill.Fill"/> the page gives it, by binding or by style — there is no default here, because a local
-/// value set in a constructor would beat a style's, and the fan rows choose theirs by style.
+/// value set in a constructor would beat a style's.
 /// </summary>
 public sealed class ValueBar : BarFill, IFollowsSchemeTrack
 {
@@ -43,14 +42,14 @@ public sealed class ValueBar : BarFill, IFollowsSchemeTrack
         set => SetValue(MaximumProperty, value);
     }
 
-    /// <summary>How thick the bar is: six pixels, the cards' bar, by default.</summary>
+    /// <summary>How thick the bar is: six pixels, the Storage page's, by default.</summary>
     public double BarThickness
     {
         get => (double)GetValue(BarThicknessProperty);
         set => SetValue(BarThicknessProperty, value);
     }
 
-    /// <summary>The radius of its ends: three pixels, the cards' bar, by default.</summary>
+    /// <summary>The radius of its ends: three pixels by default.</summary>
     public double BarCorner
     {
         get => (double)GetValue(BarCornerProperty);

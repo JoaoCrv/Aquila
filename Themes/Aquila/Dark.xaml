@@ -19,9 +19,9 @@
          ── The file has two halves, and the split is the point ──
 
          THE PALETTE names LEVELS, not parts. A level is a depth, and several things legitimately live at
-         the same one: a card, a title-bar chip, a StatBox and the stacked bar's track are all "Card". They
-         say so here, once, so they cannot drift apart — which they did, for months, until four of them were
-         found sharing a colour by accident and a fifth had wandered off.
+         the same one: a card, a title-bar chip and a StatBox are all "Card". They say so here, once, so
+         they cannot drift apart — which they did, for months, until four of them were found sharing a
+         colour by accident and a fifth had wandered off.
 
          Naming by part instead — Chip.Fill, StatBox.Fill, Track.Fill — gives three entries that are equal
          today and need not be tomorrow. Naming by level makes the sharing deliberate.
@@ -43,8 +43,8 @@
     <!-- The window itself. -->
     <Color x:Key="Aquila.Surface.App">#202024</Color>
 
-    <!-- Raised: cards, the title-bar chips, StatBox, HeaderChip, the stacked bar's track, the storage
-         rows. Anything small that sits ON the page rather than being the page. -->
+    <!-- Raised: cards, the title-bar chips, StatBox, HeaderChip, the storage rows. Anything small that
+         sits ON the page rather than being the page. -->
     <Color x:Key="Aquila.Surface.Card">#2A2A2F</Color>
 
     <!-- Something you can press or type in, at rest. From the design canvas, and solid: the kit's

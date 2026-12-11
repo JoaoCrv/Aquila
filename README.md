@@ -69,9 +69,10 @@ in [SECURITY.md](SECURITY.md#verifying-a-download).
   draw, an update that could not be installed) and keeps what happened while you were away.
 - **Limits you set** — one place decides when a reading turns high or critical. Drives and memory that report
   their own limits are judged by them.
-- **Borderless dashboard mode** — a frameless window you can pin to a secondary monitor or TV; opens and closes
-  from anywhere, no restart
-- **Responsive card grid** — cards reflow as the window resizes; all cards in a row match the tallest
+- **Pages and windows** — every screen, and every window you open, holds pages of widgets that turn by hand or on a
+  timer. A window can drop its frame for a second monitor or a TV, and comes back where you left it. A page can
+  start as a summary of your machine, made of widgets you can edit — the Home page's, which **Customize** copies
+  into a window of its own.
 - **Full sensor coverage** — CPU, GPU (multi-GPU), RAM, network, storage, fans, power and motherboard
   temperatures, plus a sensor explorer for raw access to everything
 
@@ -126,14 +127,6 @@ one, and every desktop widget can wear its own.
 **Create and edit widgets**
 
 https://github.com/user-attachments/assets/f35192e8-bc7f-4774-9684-4f4d2947b4e5
-
-**Dashboard mode**
-
-https://github.com/user-attachments/assets/179b1550-948f-4858-b8a7-1bb120f3f6f6
-
-**Responsive layout**
-
-https://github.com/user-attachments/assets/7bf0c2fa-bf74-4ff3-a063-b06adae9a40c
 
 ## Project principles & privacy
 
