@@ -40,6 +40,16 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- The first step on a screen with no pages and on a page with no widgets: large and centred, in the place
+             of what is not there yet. -->
+        <Style x:Key="StartBox" TargetType="Border">
+            <Setter Property="Padding" Value="32,48"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+        </Style>
     </Page.Resources>
 
     <StackPanel Margin="20,0,20,20">
@@ -216,9 +226,7 @@
             </ItemsControl>
 
             <!-- A screen with no pages: the first step, offered rather than explained. -->
-            <Border Margin="0,4,0,0" Padding="24" CornerRadius="8" BorderThickness="1"
-                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            <Border Style="{StaticResource StartBox}" Margin="0,4,0,0"
                     Visibility="{Binding ViewModel.IsScreenEmpty, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel HorizontalAlignment="Center">
                     <TextBlock Text="Start your first page" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center"/>
@@ -286,17 +294,17 @@
 
                 <!-- An empty page — a new one, or one emptied — is offered the starter page too, not only a screen
                      with no pages (João, 2026-12-07: "New page" did not offer it). -->
-                <ui:CardControl Icon="{ui:SymbolIcon Grid24}" Margin="0,0,0,8"
-                                Visibility="{Binding ViewModel.IsPageEmpty, Converter={StaticResource BoolToVisibility}}">
-                    <ui:CardControl.Header>
-                        <StackPanel>
-                            <TextBlock Text="No widgets on this page yet"/>
-                            <TextBlock Style="{StaticResource SettingHint}"
-                                       Text="The starter page has a card for each part of this machine, as the dashboard does."/>
-                        </StackPanel>
-                    </ui:CardControl.Header>
-                    <ui:Button Content="Use the starter page" Command="{Binding ViewModel.UseStarterCommand}"/>
-                </ui:CardControl>
+                <Border Style="{StaticResource StartBox}" Margin="0,8,0,0"
+                        Visibility="{Binding ViewModel.IsPageEmpty, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="No widgets on this page yet" FontSize="18" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Style="{StaticResource SettingHint}" Margin="0,6,0,0" MaxWidth="420" TextAlignment="Center"
+                                   Text="The starter page has a card for each part of this machine, as the dashboard does — or add your own widgets."/>
+                        <ui:Button Content="Use the starter page" Appearance="Primary" HorizontalAlignment="Center"
+                                   Margin="0,16,0,0" Command="{Binding ViewModel.UseStarterCommand}"/>
+                    </StackPanel>
+                </Border>
 
                 <!-- What is on it, in its folders. A widget that cannot draw is invisible on the desktop, and
                      invisible is indistinguishable from deleted — this is the only place the difference shows. -->
