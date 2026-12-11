@@ -128,7 +128,7 @@ namespace Aquila.ViewModels.Windows
                 },
                 new NavigationViewItem()
                 {
-                    Content = "Pages",
+                    Content = "Widgets",
                     Icon = RailIcon(SymbolRegular.Grid24),
                     TargetPageType = typeof(WidgetsPage)
                 },

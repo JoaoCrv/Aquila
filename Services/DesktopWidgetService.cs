@@ -379,9 +379,9 @@ public sealed class DesktopWidgetService
     }
 
     /// <summary>
-    /// Shows a page on its own screen. In an edit session, a tab clicked: at once, with no transition. Outside one, from
-    /// the Pages page: turned, as the tray's Next page turns it. Which page a screen shows belongs to this machine, not
-    /// to the session — kept in settings at once, not undone, and not thrown away by Discard.
+    /// Shows a page on its own screen. In an edit session, a tab clicked: at once, with no transition. Outside one,
+    /// from the Widgets page: turned, as the tray's Next page turns it. Which page a screen shows belongs to this
+    /// machine, not to the session — kept in settings at once, not undone, and not thrown away by Discard.
     /// </summary>
     public void ShowPage(string file)
     {
@@ -412,7 +412,7 @@ public sealed class DesktopWidgetService
 
     /// <summary>
     /// A page after a screen's last, returned by its file: its first page is a Default page, any other "Page N". Empty,
-    /// or the starter page — the Pages page's "Start your first page". Saved at once outside an edit session,
+    /// or the starter page — the Widgets page's "Start your first page". Saved at once outside an edit session,
     /// like every page change here, and a step inside one.
     /// </summary>
     public string CreatePage(string screenKey, bool starter = false, string preset = "")
@@ -433,7 +433,8 @@ public sealed class DesktopWidgetService
         return page.File;
     }
 
-    /// <summary>The starter page on a page that holds nothing yet — the Pages page's offer under an empty page.</summary>
+    /// <summary>The starter page on a page that holds nothing yet — the Widgets page's offer under an empty
+    /// page.</summary>
     public void UseStarter(string file)
     {
         if (_pages.Find(p => p.File == file) is not { } page) return;
@@ -496,7 +497,7 @@ public sealed class DesktopWidgetService
         Step();
     }
 
-    /// <summary>A page and its widgets moved to another screen, after its pages — the Pages page's "Move to", above
+    /// <summary>A page and its widgets moved to another screen, after its pages — the Widgets page's "Move to", above
     /// all for a page whose screen is not connected. The widgets are held on the new screen, as a widget sent there is.
     /// </summary>
     public void MovePageTo(string file, string screenKey)
@@ -550,9 +551,9 @@ public sealed class DesktopWidgetService
         RefreshBarSoon();
     }
 
-    // --- The Pages page (docs/paginas-passo-1, phase 5) ---
+    // --- The Widgets page (docs/paginas-passo-1, phase 5) ---
 
-    /// <summary>A screen or a window as the Pages page shows it: its size in DIPs, for the thumbnails — a screen not
+    /// <summary>A screen or a window as the Widgets page shows it: its size in DIPs, for the thumbnails — a screen not
     /// connected has none and is drawn 16:9, a closed window the size it had — its pages in order, each saying whether
     /// it is on show, and for a window, whether it is sized to its widgets. A window is "connected" while it is open.
     /// </summary>
@@ -591,8 +592,8 @@ public sealed class DesktopWidgetService
         return screens;
     }
 
-    /// <summary>Raised when what the screens show may have changed — drawn again, or a page turned — so the Pages page
-    /// can say which page is on show while it is open.</summary>
+    /// <summary>Raised when what the screens show may have changed — drawn again, or a page turned — so the Widgets
+    /// page can say which page is on show while it is open.</summary>
     public event Action? ShownChanged;
 
     /// <summary>A screen's rule for turning its pages, kept while off so the interval comes back with it.</summary>
@@ -693,7 +694,7 @@ public sealed class DesktopWidgetService
 
     private System.Windows.Threading.DispatcherTimer? _placeSave;
 
-    /// <summary>A window the user closed stays closed, at the next start too, until it is opened from the Pages page.
+    /// <summary>A window the user closed stays closed, at the next start too, until it is opened from the Widgets page.
     /// Its widgets go with it — drawn again from nothing, like a screen unplugged.</summary>
     private void OnWindowClosed(string key)
     {
@@ -704,8 +705,8 @@ public sealed class DesktopWidgetService
         RefreshBarSoon();
     }
 
-    /// <summary>The Pages page's "+": a new window, open and in front, with no page yet — the Pages page then offers the
-    /// starter page or an empty one, as for a screen with none. Returned by its key.</summary>
+    /// <summary>The Widgets page's "+": a new window, open and in front, with no page yet — the Widgets page then
+    /// offers the starter page or an empty one, as for a screen with none. Returned by its key.</summary>
     public string CreateWindow()
     {
         Loaded();
@@ -728,7 +729,7 @@ public sealed class DesktopWidgetService
         return (window, CreatePage(window, starter: true, _settings.Current.DashboardPresetId));
     }
 
-    /// <summary>Opens a window from the Pages page — or brings it to the front, if it is open.</summary>
+    /// <summary>Opens a window from the Widgets page — or brings it to the front, if it is open.</summary>
     public void OpenPageWindow(string key)
     {
         if (!_settings.Current.PageWindows.TryGetValue(key, out var place)) return;

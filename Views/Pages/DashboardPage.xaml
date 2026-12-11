@@ -59,7 +59,7 @@
 
                 <ui:Button Content="Customize" Icon="{ui:SymbolIcon Edit24}"
                            Command="{Binding ViewModel.CustomizeCommand}"
-                           ToolTip="Copy this summary into a window of its own, to edit as a page"
+                           ToolTip="Copy this summary into a window of its own, to edit its widgets"
                            Appearance="Secondary" Padding="10,5"/>
             </StackPanel>
         </Grid>

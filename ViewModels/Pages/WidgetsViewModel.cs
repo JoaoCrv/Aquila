@@ -8,7 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Aquila.ViewModels.Pages;
 
-/// <summary>A screen's or a window's card at the top of the Pages page. A window is "connected" while it is open.
+/// <summary>A screen's or a window's card at the top of the Widgets page. A window is "connected" while it is open.
 /// </summary>
 public sealed record ScreenCard(string Key, string Label, string Detail, bool Connected, bool Chosen, bool IsWindow = false);
 
@@ -31,10 +31,11 @@ public sealed record WidgetLine(WidgetSummary Summary, bool Inside);
 public sealed record TurnInterval(int Seconds, string Label);
 
 /// <summary>
-/// The Pages page (docs/paginas-passo-1, phase 5): each screen's pages of widgets — which shows, which turn and how often,
-/// and what is on each — with the switch for the desktop surface (#24) above them. It replaced the Widgets page, whose
-/// list of widgets and their problems is now the chosen page's. The page windows (docs/paginas-passo-2, phase 3) are
-/// listed after the screens, and made with the tile after them.
+/// The Widgets page (docs/paginas-passo-1, phase 5): each screen's pages of widgets — which shows, which turn and how
+/// often, and what is on each — with the switch for the desktop surface (#24) above them. Until 2.7.0 it was one list
+/// of widgets and their problems, which is now the chosen page's; 2.7.0 called it Pages, and it took back the name
+/// Widgets (2026-12-11): the word people know for what Aquila puts on a desktop, pages being how they are arranged. The
+/// page windows (docs/paginas-passo-2, phase 3) are listed after the screens, and made with the tile after them.
 /// </summary>
 public partial class WidgetsViewModel : ObservableObject
 {

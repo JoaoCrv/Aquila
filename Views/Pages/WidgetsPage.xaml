@@ -7,7 +7,7 @@
       xmlns:vm="clr-namespace:Aquila.ViewModels.Pages"
       mc:Ignorable="d"
       d:DesignHeight="600" d:DesignWidth="1000"
-      Title="Pages"
+      Title="Widgets"
       Style="{StaticResource BasePageStyle}"
       ScrollViewer.VerticalScrollBarVisibility="Auto"
       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -54,7 +54,7 @@
 
     <StackPanel Margin="20,0,20,20">
 
-        <TextBlock Text="Pages" FontSize="18" FontWeight="SemiBold" Margin="2,12,0,0"/>
+        <TextBlock Text="Widgets" FontSize="18" FontWeight="SemiBold" Margin="2,12,0,0"/>
 
         <!-- Desktop surface (#24). It lives here rather than in Settings because this is where widgets are
              managed, and one owner avoids two views holding the same state. -->
@@ -71,7 +71,7 @@
 
         <TextBlock Style="{StaticResource SettingHint}" Margin="2,8,0,0"
                    Visibility="{Binding ViewModel.NoScreens, Converter={StaticResource BoolToVisibility}}"
-                   Text="Each screen, and each window of widgets, has pages, shown one at a time. They are here while widgets are on."/>
+                   Text="Widgets sit on pages, and each screen or window of widgets shows one page at a time. Turn widgets on to see them here."/>
 
         <StackPanel Visibility="{Binding ViewModel.HasScreens, Converter={StaticResource BoolToVisibility}}">
 
