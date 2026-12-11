@@ -97,7 +97,7 @@ public sealed class AppearanceService(
         var theme = IsDark ? ApplicationTheme.Dark : ApplicationTheme.Light;
 
         // 0. The kit dresses whatever window holds Application.MainWindow — Mica, its background removed —
-        //    and started in the tray that would be the desktop surface or the dashboard window, not ours.
+        //    and started in the tray that would be the desktop surface or a page window, not ours.
         //    See MainWindowService.Claim.
         mainWindow.Claim();
 

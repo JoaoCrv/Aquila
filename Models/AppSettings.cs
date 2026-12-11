@@ -66,7 +66,6 @@ public class AppSettings
     public double WindowWidth      { get; set; } = 1600;
     public double WindowHeight     { get; set; } = 900;
     public bool   WindowMaximized  { get; set; } = false;
-    public bool   DashboardMode         { get; set; } = false;
     public bool   EnableVerboseLogging  { get; set; } = false;
 
     /// <summary>Whether Aquila has offered to install PawnIO. Offered once: "Not now" is an answer, and Settings
@@ -81,11 +80,6 @@ public class AppSettings
     /// stays legible and hand-editable, which is the same reason widgets.json stores enum names.
     /// </summary>
     public Dictionary<string, string> Thresholds { get; set; } = [];
-
-    public double DashboardWindowLeft   { get; set; } = double.NaN;
-    public double DashboardWindowTop    { get; set; } = double.NaN;
-    public double DashboardWindowWidth  { get; set; } = 900;
-    public double DashboardWindowHeight { get; set; } = 600;
 
     // Desktop widgets (#24). Off by default while the feature is built out. The widget layout itself
     // lives in widgets.json, not here — it's a document, not a preference.
@@ -116,10 +110,16 @@ public class AppSettings
     /// page naming a window this machine does not have brings the window with it. Of this machine, like the screens.
     /// </summary>
     public Dictionary<string, PageWindowPlace> PageWindows { get; set; } = [];
+
+    /// <summary>The window dashboard mode's window became (v4 of these settings), to be given the Home's summary once
+    /// pages are loaded — this run only: the window itself is in <see cref="PageWindows"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? DashboardBecame { get; set; }
 }
 
 /// <summary>Where a page window stands, in DIPs — NaN until it has stood anywhere, when it opens in the middle of the
-/// primary screen — whether it is sized to its widgets or by hand, maximized, and open.</summary>
+/// primary screen — whether it is sized to its widgets or by hand, maximized, open, and frameless: no title bar, no
+/// border, not in the taskbar, dragged by anywhere — what the dashboard window was.</summary>
 public class PageWindowPlace
 {
     public bool Open { get; set; } = true;
@@ -129,6 +129,7 @@ public class PageWindowPlace
     public double Height { get; set; } = double.NaN;
     public bool Fits { get; set; } = true;
     public bool Maximized { get; set; }
+    public bool Frameless { get; set; }
 }
 
 /// <summary>One screen's pages turning on their own: on or off, and every so many seconds — kept while off, so turning

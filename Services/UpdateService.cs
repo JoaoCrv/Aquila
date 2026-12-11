@@ -42,8 +42,8 @@ namespace Aquila.Services
 
         /// <summary>
         /// Checks on startup and tells the user if there's an update. Which channel it uses depends on
-        /// whether the window is actually on screen: Aquila normally starts minimized to the tray (and is
-        /// hidden entirely in dashboard mode), so a snackbar drawn inside the main window would be shown to
+        /// whether the window is actually on screen: Aquila normally starts minimized to the tray, so a
+        /// snackbar drawn inside the main window would be shown to
         /// nobody — which is exactly what used to happen.
         ///
         /// The notice is raised as well, and always, whichever channel announced it. Announcing and

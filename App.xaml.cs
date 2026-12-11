@@ -98,7 +98,6 @@ namespace Aquila
                 services.AddSingleton<TitleBarViewModel>();
                 services.AddSingleton<NoticeCenterViewModel>();
 
-                services.AddSingleton<DashboardWindow>();
                 // Pages are transient — each window gets its own, kept for the window's life (MainWindow's
                 // PagesOfThisWindow), since a page belongs to the window that shows it. View models are the shared
                 // singletons.
@@ -204,7 +203,7 @@ namespace Aquila
             // (MainWindowService), so the last window to close could be the PawnIO question, an update dialog
             // from the tray, or a desktop surface closed to be rebuilt for a monitor plugged in — each of which
             // would have ended the application. Nothing relied on the default: every way out is explicit (the
-            // tray's Exit, the main or dashboard window closed, a restart, the lines below).
+            // tray's Exit, the main window closed, a restart, the lines below).
             bool needsElevation = _host.Services.GetServices<IHardwareDriver>().Any(d => d.RequiresElevation);
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             bool carryOn = !needsElevation || await ElevationService.EnsureElevatedAsync(JustInstalled);

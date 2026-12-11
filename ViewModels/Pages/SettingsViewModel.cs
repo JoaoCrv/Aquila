@@ -35,7 +35,6 @@ namespace Aquila.ViewModels.Pages
         private readonly PresetService _presets;
         private readonly ThemeCatalog _themes;
         private readonly PawnIoService _pawnIo;
-        private readonly MainWindowService _mainWindow;
 
         /// <summary>
         /// When each family of readings stops being ordinary, edited in one place.
@@ -90,10 +89,9 @@ namespace Aquila.ViewModels.Pages
 
         public SettingsViewModel(UpdateService updateService, SettingsService settings, AquilaService aquila,
             INavigationService navigation, AppearanceService theme, PresetService presets,
-            ThemeCatalog themes, VitalMonitor vitals, PawnIoService pawnIo, MainWindowService mainWindow)
+            ThemeCatalog themes, VitalMonitor vitals, PawnIoService pawnIo)
         {
             _pawnIo = pawnIo;
-            _mainWindow = mainWindow;
             Thresholds = [.. Models.Thresholds.Configurable.Select(key => new ThresholdRow(vitals, key))];
 
             _updateService = updateService;
@@ -114,7 +112,6 @@ namespace Aquila.ViewModels.Pages
         {
             if (!_isInitialized) return;
             _externalUpdate = true;
-            DashboardMode  = _settings.Current.DashboardMode;
             MinimizeToTray = _settings.Current.MinimizeToTray;
             // The title bar's toggle writes the same setting this combo shows. Without this the page
             // would keep displaying "Match Windows" long after the toggle had pinned a brightness.
@@ -215,9 +212,6 @@ namespace Aquila.ViewModels.Pages
         private bool _startWithWindows;
 
         [ObservableProperty]
-        private bool _dashboardMode;
-
-        [ObservableProperty]
         private bool _enableVerboseLogging;
 
 
@@ -296,7 +290,6 @@ namespace Aquila.ViewModels.Pages
             MinimizeToTray   = _settings.Current.MinimizeToTray;
             StartMinimized   = _settings.Current.StartMinimized;
             StartWithWindows    = ElevationService.HasLogonTrigger();
-            DashboardMode       = _settings.Current.DashboardMode;
             EnableVerboseLogging  = _settings.Current.EnableVerboseLogging;
 
             _isInitialized = true;
@@ -574,27 +567,6 @@ namespace Aquila.ViewModels.Pages
             App.LogLevel.MinimumLevel = value ? LogEventLevel.Debug : LogEventLevel.Warning;
             _settings.Current.EnableVerboseLogging = value;
             _settings.Save();
-        }
-
-        partial void OnDashboardModeChanged(bool value)
-        {
-            if (!_isInitialized || _externalUpdate) return;
-            _settings.Current.DashboardMode = value;
-
-            // A preset seeds, it does not lock or undo. Turning it on sets up the appliance in one
-            // decision — which is the whole point of it. Turning it off leaves the three settings where
-            // they are: someone who wanted "start with Windows" before trying this mode should not lose
-            // it by trying it, and the switches stay editable so what the preset did is visible and
-            // reversible by hand.
-            if (value)
-            {
-                MinimizeToTray   = true;
-                StartMinimized   = true;
-                StartWithWindows = true;
-            }
-
-            _settings.Save();
-            Application.Current.Dispatcher.BeginInvoke(() => _mainWindow.Window?.ApplyDashboardMode(value));
         }
 
         [RelayCommand]

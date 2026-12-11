@@ -557,7 +557,7 @@ public sealed class DesktopWidgetService
     /// it is on show, and for a window, whether it is sized to its widgets. A window is "connected" while it is open.
     /// </summary>
     public sealed record ScreenPages(string Key, string Label, bool Primary, bool Connected, Size Size,
-        IReadOnlyList<PageTab> Pages, bool IsWindow = false, bool Fits = true);
+        IReadOnlyList<PageTab> Pages, bool IsWindow = false, bool Fits = true, bool Frameless = false);
 
     /// <summary>The connected screens, those not connected that still have pages, then the windows, open or not. None
     /// while the surface is off: there are no screens drawn to speak of.</summary>
@@ -586,7 +586,7 @@ public sealed class DesktopWidgetService
                 : double.IsFinite(place.Width) && place.Width > 0 && place.Height > 0 ? new Size(place.Width, place.Height)
                 : new Size(1280, 720);
             screens.Add(new ScreenPages(key, WindowLabel(key), false, open.Canvas is not null, size, Tabs(key),
-                IsWindow: true, place.Fits));
+                IsWindow: true, place.Fits, place.Frameless));
         }
         return screens;
     }
@@ -621,13 +621,27 @@ public sealed class DesktopWidgetService
 
         foreach (var (key, place) in windows.Where(w => w.Value.Open))
             OpenWindow(key, place, activate: false);
+
+        // v4 of the settings: dashboard mode's window became a page window, given here — where pages are known — the
+        // summary the dashboard showed, in its preset. Drawn by the Populate this is part of.
+        if (_settings.Current.DashboardBecame is { } dashboard && _widgets is not null)
+        {
+            _settings.Current.DashboardBecame = null;
+            if (PagesOn(dashboard).Count == 0)
+            {
+                var page = NewPage(WidgetPage.DefaultName, WidgetSurface.Of(dashboard), 0);
+                _pages.Add(page);
+                _widgets.AddRange(StarterOn(page, _settings.Current.DashboardPresetId));
+                SaveUnlessEditing();
+            }
+        }
     }
 
     private void OpenWindow(string key, PageWindowPlace place, bool activate) =>
         _surfaces.OpenWindow(key, WindowLabel(key),
             double.IsFinite(place.Left) && double.IsFinite(place.Top)
                 ? new Rect(place.Left, place.Top, place.Width, place.Height) : null,
-            place.Fits, place.Maximized, activate);
+            place.Fits, place.Maximized, place.Frameless, activate);
 
     /// <summary>A surface's size in DIPs: its bounds are device pixels.</summary>
     private static Size SizeOf(DesktopSurfaceService.Surface surface)
@@ -730,6 +744,16 @@ public sealed class DesktopWidgetService
 
     /// <summary>Sizes a window to its widgets again, from now on.</summary>
     public void FitWindow(string key) => _surfaces.FitWindow(key);
+
+    /// <summary>A window with or without its title bar, border and taskbar button — saved at once, as a window's place
+    /// is.</summary>
+    public void SetFrameless(string key, bool frameless)
+    {
+        if (!_settings.Current.PageWindows.TryGetValue(key, out var place) || place.Frameless == frameless) return;
+        place.Frameless = frameless;
+        _settings.Save();
+        _surfaces.SetFrameless(key, frameless);
+    }
 
     /// <summary>Removes a window, its pages and their widgets — asking first. Outside an edit session only, like every
     /// change to what the windows are: settings are not undone.</summary>
@@ -1019,19 +1043,22 @@ public sealed class DesktopWidgetService
     /// <summary>
     /// The starter page (<see cref="StarterPage"/>) on a page, made for the room it has. On a screen it fills its
     /// working area — short of the taskbar, a card's gap from the edges, as the dashboard fills its window (João: the
-    /// desktop's icons may be covered) — and stands in its middle. In a window, from its corner, it is never larger than
-    /// its widgets' own size and fits the working area less the window's title bar and edges: a window is sized by its
-    /// user.
+    /// desktop's icons may be covered) — and stands in its middle. A window sized by its user is filled the same way,
+    /// all of it. A window sized to its widgets takes them from its corner, never larger than their own size and
+    /// fitting the working area less the window's title bar and edges.
     /// </summary>
     private IEnumerable<DesktopWidgetDefinition> StarterOn(WidgetPage page, string preset = "")
     {
         var surface = _surfaces.Surfaces.FirstOrDefault(s => s.Key == WidgetSurface.KeyOf(page.Surface));
         var onScreen = surface.Canvas is not null && !WidgetSurface.IsWindow(surface.Key);
-        var room = onScreen
-            ? Rect.Inflate(WorkingAreaOf(surface), -12, -12)
+        var sized = surface.Canvas is not null && WidgetSurface.IsWindow(surface.Key)
+            && _settings.Current.PageWindows.GetValueOrDefault(surface.Key) is { Fits: false }
+            && SizeOf(surface) is { Width: > 0, Height: > 0 };
+        var room = onScreen ? Rect.Inflate(WorkingAreaOf(surface), -12, -12)
+            : sized ? new Rect(SizeOf(surface))
             : new Rect(0, 0, SystemParameters.WorkArea.Width - 64, SystemParameters.WorkArea.Height - 112);
-        var widgets = StarterPage.For(_aquila.State, room.Size, fill: onScreen);
-        var (dx, dy) = onScreen && widgets.Count > 0
+        var widgets = StarterPage.For(_aquila.State, room.Size, fill: onScreen || sized);
+        var (dx, dy) = (onScreen || sized) && widgets.Count > 0
             ? (room.X + Math.Max(0, (room.Width - widgets.Max(w => w.X + w.Width)) / 2),
                room.Y + Math.Max(0, (room.Height - widgets.Max(w => w.Y + w.Height)) / 2))
             : (0.0, 0.0);

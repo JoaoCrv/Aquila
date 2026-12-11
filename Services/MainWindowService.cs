@@ -45,11 +45,6 @@ public sealed class MainWindowService(IServiceProvider services)
         var first = _window is null;
         var window = _window ?? Create();
 
-        // Always in the taskbar once it has been opened on purpose — including in dashboard mode. Without a
-        // taskbar button the first click on another window buries this one with no way back except the tray,
-        // which looks exactly like the window having closed itself. Suppressing the button is only correct
-        // while the window is hidden. Set before Show, so the button is not added to a window already up.
-        window.ShowInTaskbar = true;
         window.Show();
         if (first || page is not null) window.Navigate(page ?? typeof(Views.Pages.DashboardPage));
         window.Activate();
@@ -90,7 +85,7 @@ public sealed class MainWindowService(IServiceProvider services)
     /// change: <c>ApplicationThemeManager.Apply</c> calls <c>WindowBackgroundManager.UpdateBackground</c> on it,
     /// which removes its background, applies Mica and sets its frame dark or light (read in Wpf.Ui 4.3.0). While
     /// this window was built at every start it was always the first. Started in the tray it no longer is: the
-    /// desktop surface comes first, or the dashboard window in dashboard mode, and either would come out of the
+    /// desktop surface comes first, or a page window, and either would come out of the
     /// next theme change — Windows switching at sunset, say — wearing Mica.
     ///
     /// So it is put right where it is READ: <see cref="AppearanceService"/> calls this before the kit does, and

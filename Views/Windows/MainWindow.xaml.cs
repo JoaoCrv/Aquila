@@ -46,10 +46,6 @@ namespace Aquila.Views.Windows
 
             RestoreWindowBounds();
 
-            ShowInTaskbar = !_settings.Current.DashboardMode;
-
-            Loaded += (_, _) => ApplyDashboardMode(_settings.Current.DashboardMode);
-
             SizeChanged     += (_, _) => TrackNormalBounds();
             LocationChanged += (_, _) => TrackNormalBounds();
         }
@@ -135,7 +131,7 @@ namespace Aquila.Views.Windows
         private void SaveWindowBounds()
         {
             var s = _settings.Current;
-            s.WindowMaximized = WindowState == WindowState.Maximized && !_settings.Current.DashboardMode;
+            s.WindowMaximized = WindowState == WindowState.Maximized;
             s.WindowLeft      = !double.IsNaN(_normalLeft)   ? _normalLeft   : Left;
             s.WindowTop       = !double.IsNaN(_normalTop)    ? _normalTop    : Top;
             s.WindowWidth     = !double.IsNaN(_normalWidth)  && _normalWidth  > 0 ? _normalWidth  : Width;
@@ -147,11 +143,10 @@ namespace Aquila.Views.Windows
         {
             base.OnClosed(e);
 
-            // Keyed on one setting only. Dashboard mode used to force this too, which meant a window could refuse
-            // to close because of a choice made about a different window. With minimize-to-tray on, closing ends
+            // Keyed on one setting only. With minimize-to-tray on, closing ends
             // this window and nothing else — destroyed, not hidden (see MainWindowService), and the tray icon goes
             // with the application, not with it (see TrayIcon). Off, closing is what closing means. Exiting for real
-            // is the tray's Exit, and that ends everything — dashboard and desktop widgets included.
+            // is the tray's Exit, and that ends everything — page windows and desktop widgets included.
             if (_exiting || !_settings.Current.MinimizeToTray)
                 Application.Current.Shutdown();
         }
@@ -168,40 +163,6 @@ namespace Aquila.Views.Windows
 
             public object? GetPage(Type pageType) =>
                 _built.TryGetValue(pageType, out var page) ? page : _built[pageType] = pages.GetPage(pageType);
-        }
-
-        public void ApplyDashboardMode(bool on)
-        {
-            // Same rule: never take the taskbar button away from a window that is on screen. Switching
-            // into dashboard mode from Settings would otherwise strand the very window being used.
-            ShowInTaskbar = !on || IsVisible;
-            if (on)
-            {
-                var dw = App.Services.GetRequiredService<DashboardWindow>();
-                if (!dw.IsVisible) dw.Show();
-            }
-            else
-            {
-                // Only interact with DashboardWindow if it was already created
-                Application.Current.Windows.OfType<DashboardWindow>().FirstOrDefault()?.Hide();
-
-                if (!IsVisible)
-                {
-                    // Transitioning from dashboard mode back to normal
-                    ShowInTaskbar = true;
-                    Show();
-                    Activate();
-                    WindowState = WindowState.Normal;
-                    RootNavigation.Navigate(typeof(Views.Pages.DashboardPage));
-                    if (!double.IsNaN(_normalLeft))
-                    {
-                        Left   = _normalLeft;
-                        Top    = _normalTop;
-                        Width  = _normalWidth;
-                        Height = _normalHeight;
-                    }
-                }
-            }
         }
 
         // Required by INavigationWindow but not used — DI is managed by App.xaml.cs

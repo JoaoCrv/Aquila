@@ -94,7 +94,7 @@ public sealed class DesktopSurfaceService(Func<IDesktopAnchor> anchorFactory,
     /// none, or one on a screen no longer here, opens it in the middle of the primary. Its key and label are the
     /// caller's; this layer knows no pages.
     /// </summary>
-    public void OpenWindow(string key, string label, Rect? at, bool fits, bool maximized, bool activate)
+    public void OpenWindow(string key, string label, Rect? at, bool fits, bool maximized, bool frameless, bool activate)
     {
         if (_windows.Find(w => w.Key == key) is { } open)
         {
@@ -102,7 +102,7 @@ public sealed class DesktopSurfaceService(Func<IDesktopAnchor> anchorFactory,
             return;
         }
 
-        var window = new PageWindow(key, label, at, fits, maximized) { ShowActivated = activate };
+        var window = new PageWindow(key, label, at, fits, maximized, frameless) { ShowActivated = activate };
         Wire(window);
         window.Placed += () =>
             WindowPlaced?.Invoke(key, window.Place, window.Fits, window.Maximized);
@@ -133,6 +133,9 @@ public sealed class DesktopSurfaceService(Func<IDesktopAnchor> anchorFactory,
 
     /// <summary>Sizes a page window to its widgets again, from now on.</summary>
     public void FitWindow(string key) => _windows.Find(w => w.Key == key)?.Fit();
+
+    /// <summary>An open page window with or without its frame.</summary>
+    public void SetFrameless(string key, bool frameless) => _windows.Find(w => w.Key == key)?.SetFrameless(frameless);
 
     /// <summary>What a page window's title bar and taskbar entry say.</summary>
     public void RetitleWindow(string key, string title) => _windows.Find(w => w.Key == key)?.Retitle(title);

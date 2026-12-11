@@ -128,6 +128,9 @@
                     </StackPanel>
                 </ui:CardControl.Header>
                 <StackPanel Orientation="Horizontal">
+                    <!-- What dashboard mode's window was: no title bar, no border, not in the taskbar. -->
+                    <ui:ToggleSwitch Content="Frameless" IsChecked="{Binding ViewModel.Frameless}" Margin="0,0,16,0"
+                                     ToolTip="No title bar, no border, not in the taskbar. Drag it by anywhere; Alt+F4 closes it."/>
                     <ui:Button Content="Fit to widgets" Icon="{ui:SymbolIcon ArrowMinimize24}" Margin="0,0,8,0"
                                Visibility="{Binding ViewModel.CanFitWindow, Converter={StaticResource BoolToVisibility}}"
                                Command="{Binding ViewModel.FitWindowCommand}"/>

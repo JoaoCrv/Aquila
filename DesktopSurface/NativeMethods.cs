@@ -31,6 +31,11 @@ internal static class NativeMethods
 
     public const uint DwmwaExcludedFromPeek = 12;
 
+    /// <summary>The colour of Windows 11's window border; <see cref="DwmColorNone"/> draws none.</summary>
+    public const uint DwmwaBorderColor = 34;
+    public const int DwmColorNone = unchecked((int)0xFFFFFFFE);
+    public const int DwmColorDefault = unchecked((int)0xFFFFFFFF);
+
     public const uint SwpNoMove = 0x0002;
     public const uint SwpNoSize = 0x0001;
     public const uint SwpNoActivate = 0x0010;

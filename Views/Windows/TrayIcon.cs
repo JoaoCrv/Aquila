@@ -70,7 +70,7 @@ public sealed class TrayIcon : ITrayNotifier, IDisposable
         _updateService.StatusChanged += RefreshUpdateBadge;
         RefreshUpdateBadge();
 
-        // Every way out ends here — the tray's Exit, the main or dashboard window closed, a restart — so the
+        // Every way out ends here — the tray's Exit, the main window closed, a restart — so the
         // icon is taken down in one place rather than by whichever of them happened to own it. An icon left
         // behind sits in the tray until the pointer passes over it.
         Application.Current.Exit += (_, _) => Dispose();

@@ -106,6 +106,7 @@ public partial class WidgetsViewModel : ObservableObject
     [ObservableProperty] private TurnInterval? _interval;
     [ObservableProperty] private bool _isWindowChosen;
     [ObservableProperty] private bool _canFitWindow;
+    [ObservableProperty] private bool _frameless;
     [ObservableProperty] private string _windowName = string.Empty;
     [ObservableProperty] private string _windowHint = string.Empty;
     [ObservableProperty] private string _openWindowLabel = string.Empty;
@@ -150,6 +151,7 @@ public partial class WidgetsViewModel : ObservableObject
 
         IsWindowChosen = screen?.IsWindow == true;
         CanFitWindow = screen is { IsWindow: true, Connected: true, Fits: false };
+        Frameless = screen?.Frameless == true;
         WindowName = screen?.Label ?? string.Empty;
         OpenWindowLabel = screen?.Connected == true ? "Bring to front" : "Open";
         WindowHint = screen switch
@@ -227,6 +229,11 @@ public partial class WidgetsViewModel : ObservableObject
     private static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 
     partial void OnRotateChanged(bool value) => WriteRotation();
+
+    partial void OnFramelessChanged(bool value)
+    {
+        if (!_filling && _chosenScreen is { } key) _widgets.SetFrameless(key, value);
+    }
 
     partial void OnIntervalChanged(TurnInterval? value) => WriteRotation();
 

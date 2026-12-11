@@ -2,7 +2,7 @@ namespace Aquila.Services;
 
 /// <summary>
 /// Shows a notification from the tray icon — the only channel that reaches the user regardless of window
-/// state. Aquila is normally minimized to the tray (and hidden entirely in dashboard mode), so anything
+/// state. Aquila is normally minimized to the tray, so anything
 /// shown inside the main window is invisible exactly when it matters most.
 ///
 /// Implemented by the tray icon itself (TrayIcon), which belongs to no window — the main window is built only

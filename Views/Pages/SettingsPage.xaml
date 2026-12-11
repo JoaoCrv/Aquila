@@ -241,16 +241,6 @@
             <ui:ToggleSwitch IsChecked="{Binding ViewModel.StartWithWindows}" />
         </ui:CardControl>
 
-        <ui:CardControl Icon="{ui:SymbolIcon Desktop24}">
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Text="Start in dashboard mode" />
-                    <TextBlock Style="{StaticResource SettingHint}" Text="Runs Aquila as an appliance: the dashboard opens at logon and the main window waits in the tray. Turning this on also enables the three settings above; you can change them afterwards." />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <ui:ToggleSwitch IsChecked="{Binding ViewModel.DashboardMode}" />
-        </ui:CardControl>
-
         <!-- ── Diagnostics ─────────────────────────────────────────────────────────────────────── -->
         <TextBlock Style="{StaticResource SectionHeading}" Text="Diagnostics" />
 

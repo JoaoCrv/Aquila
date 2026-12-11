@@ -20,6 +20,10 @@ namespace Aquila.DesktopSurface;
 ///
 /// Built in code like the screen's window. The kit dresses only <c>Application.MainWindow</c> at a theme change, so
 /// this one dresses itself — it may stay open for days, through Windows switching at sunset.
+///
+/// Frameless (docs/paginas-passo-3), it is what the dashboard window was: no title bar and no border — its edges still
+/// size it, unseen — out of the taskbar, and dragged by anywhere outside edit mode. With no minimize box, since nothing
+/// would bring it back: Minimize All passes over it, as it does while editing.
 /// </summary>
 internal sealed class PageWindow : FluentWindow, ISurfaceWindow
 {
@@ -29,6 +33,8 @@ internal sealed class PageWindow : FluentWindow, ISurfaceWindow
     private readonly TitleBar _bar;
     private bool _closedByUser;
     private bool _fits;
+    private bool _frameless;
+    private bool _editing;
     private bool _sizing;   // while SizeToContent is set here, not by a border dragged
 
     /// <summary>How it stood when last not minimized — what it goes back to.</summary>
@@ -53,7 +59,7 @@ internal sealed class PageWindow : FluentWindow, ISurfaceWindow
     /// app did: WPF closes every window on the way out, and a window shut that way is open at the next start.</summary>
     public event Action? ClosedByUser;
 
-    public PageWindow(string key, string label, Rect? at, bool fits, bool maximized)
+    public PageWindow(string key, string label, Rect? at, bool fits, bool maximized, bool frameless)
     {
         Key = key;
         Label = label;
@@ -69,7 +75,9 @@ internal sealed class PageWindow : FluentWindow, ISurfaceWindow
 
         _bar = new TitleBar { Title = label };
         _bar.CloseClicked += (_, _) => _closedByUser = true;
-        var root = new DockPanel();
+
+        // A background, so a press on an empty spot reaches the window, to be dragged by while frameless.
+        var root = new DockPanel { Background = System.Windows.Media.Brushes.Transparent };
         DockPanel.SetDock(_bar, Dock.Top);
         root.Children.Add(_bar);
         root.Children.Add(new Border { Padding = new Thickness(Inset), Child = Widgets });
@@ -86,6 +94,7 @@ internal sealed class PageWindow : FluentWindow, ISurfaceWindow
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
         }
         _fits = fits;
+        SetFrameless(frameless);
         if (maximized) WindowState = WindowState.Maximized;
         _shownAs = WindowState;
         SizeToWidgets();
@@ -123,11 +132,12 @@ internal sealed class PageWindow : FluentWindow, ISurfaceWindow
     /// <summary>
     /// Into the middle of its screen's working area, once it has taken the size of what it now holds: a window opens
     /// empty, in the middle, and grows from its corner when the starter page fills it. In device pixels, so a screen's
-    /// scaling cannot put it off centre. Left as it is while maximized.
+    /// scaling cannot put it off centre. Left as it is while maximized or sized by hand: its user placed it.
     /// </summary>
     public void Centre() => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
     {
-        if (WindowState != WindowState.Normal || PresentationSource.FromVisual(this) is not { CompositionTarget: { } target })
+        if (WindowState != WindowState.Normal || !_fits
+            || PresentationSource.FromVisual(this) is not { CompositionTarget: { } target })
             return;
 
         var size = target.TransformToDevice.Transform(new Vector(ActualWidth, ActualHeight));
@@ -150,12 +160,43 @@ internal sealed class PageWindow : FluentWindow, ISurfaceWindow
     /// </summary>
     public void SetEditing(bool editing)
     {
+        _editing = editing;
         Widgets.SetEditing(editing);
-        var hwnd = new WindowInteropHelper(this).Handle;
-        var style = NativeMethods.GetWindowLongPtr(hwnd, NativeMethods.GwlStyle).ToInt64();
-        style = editing ? style & ~NativeMethods.WsMinimizeBox : style | NativeMethods.WsMinimizeBox;
-        NativeMethods.SetWindowLongPtr(hwnd, NativeMethods.GwlStyle, new IntPtr(style));
+        Restyle();
         if (editing && WindowState == WindowState.Minimized) WindowState = _shownAs;
+    }
+
+    /// <summary>With or without its title bar, border and taskbar button.</summary>
+    public void SetFrameless(bool frameless)
+    {
+        _frameless = frameless;
+        _bar.Visibility = frameless ? Visibility.Collapsed : Visibility.Visible;
+        ShowInTaskbar = !frameless;
+        if (frameless && WindowState == WindowState.Minimized) WindowState = _shownAs;
+        Restyle();
+    }
+
+    /// <summary>The minimize box while neither editing nor frameless, and Windows' border unless frameless — both the
+    /// window handle's, so nothing until it has one.</summary>
+    private void Restyle()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+
+        var style = NativeMethods.GetWindowLongPtr(hwnd, NativeMethods.GwlStyle).ToInt64();
+        style = _editing || _frameless ? style & ~NativeMethods.WsMinimizeBox : style | NativeMethods.WsMinimizeBox;
+        NativeMethods.SetWindowLongPtr(hwnd, NativeMethods.GwlStyle, new IntPtr(style));
+
+        var border = _frameless ? NativeMethods.DwmColorNone : NativeMethods.DwmColorDefault;
+        NativeMethods.DwmSetWindowAttribute(hwnd, NativeMethods.DwmwaBorderColor, ref border, sizeof(int));
+    }
+
+    /// <summary>Frameless, a press anywhere the widgets do not take moves the window, as the title bar would.</summary>
+    protected override void OnMouseLeftButtonDown(System.Windows.Input.MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        if (_frameless && !_editing && !e.Handled && e.ButtonState == System.Windows.Input.MouseButtonState.Pressed)
+            DragMove();
     }
 
     public System.Drawing.Rectangle Area
@@ -195,6 +236,7 @@ internal sealed class PageWindow : FluentWindow, ISurfaceWindow
     {
         base.OnSourceInitialized(e);
         HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(OnMessage);
+        Restyle();
     }
 
     /// <summary>Alt+F4 and the taskbar's Close ask through the system menu's command; the app's own close does not.
