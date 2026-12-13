@@ -151,6 +151,30 @@
                 </StackPanel>
             </ui:CardControl>
 
+            <!-- Turning: the screen's, so it follows the screen chosen, and sits with its other settings above its pages —
+                 what comes under the pages is the chosen page's. Only with something to turn between. -->
+            <ui:CardControl Icon="{ui:SymbolIcon ArrowRepeatAll24}" Margin="0,12,0,0"
+                            Visibility="{Binding ViewModel.CanRotate, Converter={StaticResource BoolToVisibility}}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Switch pages"/>
+                        <TextBlock Style="{StaticResource SettingHint}"
+                                   Text="Rotate through its pages. Showing one by hand starts the count again."/>
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Every" VerticalAlignment="Center" Margin="0,0,8,0" Opacity="0.7"/>
+                    <ComboBox MinWidth="100" Margin="0,0,16,0"
+                              ItemsSource="{Binding ViewModel.Intervals}"
+                              SelectedItem="{Binding ViewModel.Interval}"
+                              DisplayMemberPath="Label"/>
+                    <ui:ToggleSwitch IsChecked="{Binding ViewModel.Rotate}"/>
+                </StackPanel>
+            </ui:CardControl>
+            <TextBlock Style="{StaticResource SettingHint}" Margin="2,8,0,0"
+                       Visibility="{Binding ViewModel.ShowsOnePageHint, Converter={StaticResource BoolToVisibility}}"
+                       Text="With one page there is nothing to switch. These options appear when you add a second."/>
+
             <!-- The chosen screen's pages, in order: each a thumbnail drawn from its widgets' places, never built. A
                  click chooses one; a right click also opens what can be done to it. -->
             <ItemsControl ItemsSource="{Binding ViewModel.PageCards}" Margin="-6,12,0,0">
@@ -241,124 +265,107 @@
                 </StackPanel>
             </Border>
 
-            <!-- Turning: the screen's, so it follows the screen chosen. Only with something to turn between. -->
-            <ui:CardControl Icon="{ui:SymbolIcon ArrowRepeatAll24}" Margin="0,4,0,0"
-                            Visibility="{Binding ViewModel.CanRotate, Converter={StaticResource BoolToVisibility}}">
-                <ui:CardControl.Header>
-                    <StackPanel>
-                        <TextBlock Text="Switch pages"/>
-                        <TextBlock Style="{StaticResource SettingHint}"
-                                   Text="Rotate through its pages. Showing one by hand starts the count again."/>
-                    </StackPanel>
-                </ui:CardControl.Header>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="Every" VerticalAlignment="Center" Margin="0,0,8,0" Opacity="0.7"/>
-                    <ComboBox MinWidth="100" Margin="0,0,16,0"
-                              ItemsSource="{Binding ViewModel.Intervals}"
-                              SelectedItem="{Binding ViewModel.Interval}"
-                              DisplayMemberPath="Label"/>
-                    <ui:ToggleSwitch IsChecked="{Binding ViewModel.Rotate}"/>
-                </StackPanel>
-            </ui:CardControl>
-            <TextBlock Style="{StaticResource SettingHint}" Margin="2,4,0,0"
-                       Visibility="{Binding ViewModel.ShowsOnePageHint, Converter={StaticResource BoolToVisibility}}"
-                       Text="With one page there is nothing to switch. These options appear when you add a second."/>
+            <!-- The chosen page: what can be done to it, its name, and what is on it — in a well under the thumbnails,
+                 so it reads as the chosen page's and not as more of the screen's settings (João, 2026-12-13). -->
+            <Border Margin="0,8,0,0" Padding="16,12,16,16" CornerRadius="8" BorderThickness="1"
+                    Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    Visibility="{Binding ViewModel.Chosen, Converter={StaticResource NullToCollapsed}}">
+                <StackPanel>
+                    <DockPanel Margin="2,0,0,12">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:Button Content="Show" Icon="{ui:SymbolIcon Eye24}" Margin="0,0,8,0"
+                                       Visibility="{Binding ViewModel.CanShow, Converter={StaticResource BoolToVisibility}}"
+                                       Command="{Binding ViewModel.ShowPageCommand}"/>
+                            <ui:Button Content="Add widget" Icon="{ui:SymbolIcon Add24}" Margin="0,0,8,0"
+                                       IsEnabled="{Binding ViewModel.IsChosenConnected}"
+                                       Command="{Binding ViewModel.AddWidgetCommand}"/>
+                            <ui:Button Content="Edit this page" Icon="{ui:SymbolIcon Edit24}" Appearance="Primary" Margin="0,0,8,0"
+                                       IsEnabled="{Binding ViewModel.IsChosenConnected}"
+                                       Command="{Binding ViewModel.EditPageCommand}"/>
+                            <ui:Button Style="{StaticResource IconButton}" Icon="{ui:SymbolIcon MoreHorizontal24}"
+                                       ToolTip="More" AutomationProperties.Name="More" Click="More_Click"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding ViewModel.Chosen.Name}" FontSize="16" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
 
-            <!-- The chosen page: what can be done to it, its name, and what is on it. -->
-            <StackPanel Visibility="{Binding ViewModel.Chosen, Converter={StaticResource NullToCollapsed}}">
-                <DockPanel Margin="2,24,0,8">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <ui:Button Content="Show" Icon="{ui:SymbolIcon Eye24}" Margin="0,0,8,0"
-                                   Visibility="{Binding ViewModel.CanShow, Converter={StaticResource BoolToVisibility}}"
-                                   Command="{Binding ViewModel.ShowPageCommand}"/>
-                        <ui:Button Content="Add widget" Icon="{ui:SymbolIcon Add24}" Margin="0,0,8,0"
-                                   IsEnabled="{Binding ViewModel.IsChosenConnected}"
-                                   Command="{Binding ViewModel.AddWidgetCommand}"/>
-                        <ui:Button Content="Edit this page" Icon="{ui:SymbolIcon Edit24}" Appearance="Primary" Margin="0,0,8,0"
-                                   IsEnabled="{Binding ViewModel.IsChosenConnected}"
-                                   Command="{Binding ViewModel.EditPageCommand}"/>
-                        <ui:Button Style="{StaticResource IconButton}" Icon="{ui:SymbolIcon MoreHorizontal24}"
-                                   ToolTip="More" AutomationProperties.Name="More" Click="More_Click"/>
-                    </StackPanel>
-                    <TextBlock Text="{Binding ViewModel.Chosen.Name}" FontSize="16" FontWeight="SemiBold"
-                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                </DockPanel>
+                    <ui:CardControl Icon="{ui:SymbolIcon Rename24}" Header="Name">
+                        <ui:TextBox MinWidth="220" Text="{Binding ViewModel.PageName, UpdateSourceTrigger=PropertyChanged}"
+                                    LostFocus="PageName_LostFocus" KeyDown="PageName_KeyDown"/>
+                    </ui:CardControl>
 
-                <ui:CardControl Icon="{ui:SymbolIcon Rename24}" Header="Name">
-                    <ui:TextBox MinWidth="220" Text="{Binding ViewModel.PageName, UpdateSourceTrigger=PropertyChanged}"
-                                LostFocus="PageName_LostFocus" KeyDown="PageName_KeyDown"/>
-                </ui:CardControl>
+                    <TextBlock Style="{StaticResource SettingHint}" Margin="2,8,0,8"
+                               Text="Editing minimizes Aquila so you can see the desktop. Click a widget to change it; a bar at the top adds widgets, finds them, switches pages, and saves or discards your changes."/>
 
-                <TextBlock Style="{StaticResource SettingHint}" Margin="2,8,0,8"
-                           Text="Editing minimizes Aquila so you can see the desktop. Click a widget to change it; a bar at the top adds widgets, finds them, switches pages, and saves or discards your changes."/>
+                    <!-- An empty page — a new one, or one emptied — is offered the starter page too, not only a screen
+                         with no pages (João, 2026-12-07: "New page" did not offer it). -->
+                    <Border Style="{StaticResource StartBox}" Margin="0,8,0,0"
+                            Visibility="{Binding ViewModel.IsPageEmpty, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="No widgets on this page yet" FontSize="18" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center"/>
+                            <TextBlock Style="{StaticResource SettingHint}" Margin="0,6,0,0" MaxWidth="420" TextAlignment="Center"
+                                       Text="The starter page has a card for each part of this machine, as the dashboard does — or add your own widgets."/>
+                            <ui:Button Content="Use the starter page" Appearance="Primary" HorizontalAlignment="Center"
+                                       Margin="0,16,0,0" Command="{Binding ViewModel.UseStarterCommand}"/>
+                        </StackPanel>
+                    </Border>
 
-                <!-- An empty page — a new one, or one emptied — is offered the starter page too, not only a screen
-                     with no pages (João, 2026-12-07: "New page" did not offer it). -->
-                <Border Style="{StaticResource StartBox}" Margin="0,8,0,0"
-                        Visibility="{Binding ViewModel.IsPageEmpty, Converter={StaticResource BoolToVisibility}}">
-                    <StackPanel HorizontalAlignment="Center">
-                        <TextBlock Text="No widgets on this page yet" FontSize="18" FontWeight="SemiBold"
-                                   HorizontalAlignment="Center"/>
-                        <TextBlock Style="{StaticResource SettingHint}" Margin="0,6,0,0" MaxWidth="420" TextAlignment="Center"
-                                   Text="The starter page has a card for each part of this machine, as the dashboard does — or add your own widgets."/>
-                        <ui:Button Content="Use the starter page" Appearance="Primary" HorizontalAlignment="Center"
-                                   Margin="0,16,0,0" Command="{Binding ViewModel.UseStarterCommand}"/>
-                    </StackPanel>
-                </Border>
-
-                <!-- What is on it, in its folders. A widget that cannot draw is invisible on the desktop, and
-                     invisible is indistinguishable from deleted — this is the only place the difference shows. -->
-                <ItemsControl ItemsSource="{Binding ViewModel.Widgets}">
-                    <ItemsControl.Resources>
-                        <DataTemplate DataType="{x:Type vm:FolderLine}">
-                            <StackPanel Orientation="Horizontal" Margin="4,10,0,6">
-                                <ui:SymbolIcon Symbol="Folder24" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding Count}" Opacity="0.6" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </DataTemplate>
-                        <DataTemplate DataType="{x:Type vm:WidgetLine}">
-                            <ui:CardControl>
-                                <ui:CardControl.Style>
-                                    <Style TargetType="ui:CardControl" BasedOn="{StaticResource {x:Type ui:CardControl}}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Inside}" Value="True">
-                                                <Setter Property="Margin" Value="28,0,0,0"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ui:CardControl.Style>
-                                <ui:CardControl.Icon>
-                                    <ui:SymbolIcon Symbol="Warning24"
-                                                   Foreground="{DynamicResource Aquila.Chrome.Caution}"
-                                                   Visibility="{Binding Summary.HasProblem, Converter={StaticResource BoolToVisibility}}"/>
-                                </ui:CardControl.Icon>
-                                <ui:CardControl.Header>
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Summary.Title}"/>
-                                        <TextBlock Style="{StaticResource SettingHint}" Text="{Binding Summary.Detail}"/>
-                                        <!-- The reason, not just the fact: "no reading chosen" and "its sensor is
-                                             gone" are different problems and want different fixes. -->
-                                        <TextBlock Style="{StaticResource SettingHint}" TextWrapping="Wrap"
-                                                   Foreground="{DynamicResource Aquila.Chrome.Caution}"
-                                                   Text="{Binding Summary.Problem}"
-                                                   Visibility="{Binding Summary.HasProblem, Converter={StaticResource BoolToVisibility}}"/>
-                                    </StackPanel>
-                                </ui:CardControl.Header>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock VerticalAlignment="Center" Opacity="0.5" Margin="0,0,12,0"
-                                               Text="{Binding Summary.Kind}"/>
-                                    <ui:Button Icon="{ui:SymbolIcon Delete24}" ToolTip="Remove this widget"
-                                               AutomationProperties.Name="Remove this widget"
-                                               Command="{Binding DataContext.ViewModel.RemoveWidgetCommand,
-                                                         RelativeSource={RelativeSource AncestorType=Page}}"
-                                               CommandParameter="{Binding}"/>
+                    <!-- What is on it, in its folders. A widget that cannot draw is invisible on the desktop, and
+                         invisible is indistinguishable from deleted — this is the only place the difference shows. -->
+                    <ItemsControl ItemsSource="{Binding ViewModel.Widgets}">
+                        <ItemsControl.Resources>
+                            <DataTemplate DataType="{x:Type vm:FolderLine}">
+                                <StackPanel Orientation="Horizontal" Margin="4,10,0,6">
+                                    <ui:SymbolIcon Symbol="Folder24" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Count}" Opacity="0.6" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
-                            </ui:CardControl>
-                        </DataTemplate>
-                    </ItemsControl.Resources>
-                </ItemsControl>
-            </StackPanel>
+                            </DataTemplate>
+                            <DataTemplate DataType="{x:Type vm:WidgetLine}">
+                                <ui:CardControl>
+                                    <ui:CardControl.Style>
+                                        <Style TargetType="ui:CardControl" BasedOn="{StaticResource {x:Type ui:CardControl}}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Inside}" Value="True">
+                                                    <Setter Property="Margin" Value="28,0,0,0"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ui:CardControl.Style>
+                                    <ui:CardControl.Icon>
+                                        <ui:SymbolIcon Symbol="Warning24"
+                                                       Foreground="{DynamicResource Aquila.Chrome.Caution}"
+                                                       Visibility="{Binding Summary.HasProblem, Converter={StaticResource BoolToVisibility}}"/>
+                                    </ui:CardControl.Icon>
+                                    <ui:CardControl.Header>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Summary.Title}"/>
+                                            <TextBlock Style="{StaticResource SettingHint}" Text="{Binding Summary.Detail}"/>
+                                            <!-- The reason, not just the fact: "no reading chosen" and "its sensor is
+                                                 gone" are different problems and want different fixes. -->
+                                            <TextBlock Style="{StaticResource SettingHint}" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource Aquila.Chrome.Caution}"
+                                                       Text="{Binding Summary.Problem}"
+                                                       Visibility="{Binding Summary.HasProblem, Converter={StaticResource BoolToVisibility}}"/>
+                                        </StackPanel>
+                                    </ui:CardControl.Header>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock VerticalAlignment="Center" Opacity="0.5" Margin="0,0,12,0"
+                                                   Text="{Binding Summary.Kind}"/>
+                                        <ui:Button Icon="{ui:SymbolIcon Delete24}" ToolTip="Remove this widget"
+                                                   AutomationProperties.Name="Remove this widget"
+                                                   Command="{Binding DataContext.ViewModel.RemoveWidgetCommand,
+                                                             RelativeSource={RelativeSource AncestorType=Page}}"
+                                                   CommandParameter="{Binding}"/>
+                                    </StackPanel>
+                                </ui:CardControl>
+                            </DataTemplate>
+                        </ItemsControl.Resources>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
         </StackPanel>
 
     </StackPanel>
