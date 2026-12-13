@@ -375,7 +375,7 @@
                             <ui:Button Style="{StaticResource IconButton}" Icon="{ui:SymbolIcon MoreHorizontal24}"
                                        ToolTip="More" AutomationProperties.Name="More" Click="More_Click"/>
                         </StackPanel>
-                        <TextBox Style="{StaticResource TitleBox}" HorizontalAlignment="Left" MinWidth="80" Margin="-9,0,12,0"
+                        <TextBox x:Name="PageTitle" Style="{StaticResource TitleBox}" HorizontalAlignment="Left" MinWidth="80" Margin="-9,0,12,0"
                                  VerticalAlignment="Center" ToolTip="Rename" AutomationProperties.Name="Page name"
                                  Text="{Binding ViewModel.PageName, UpdateSourceTrigger=PropertyChanged}"
                                  LostKeyboardFocus="PageName_LostFocus" KeyDown="PageName_KeyDown"/>

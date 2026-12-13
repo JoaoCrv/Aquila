@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Aquila.ViewModels.Pages;
 using Wpf.Ui.Abstractions.Controls;
 
@@ -60,6 +61,7 @@ namespace Aquila.Views.Pages
             }
 
             Add(menu, "Show", ViewModel.CanShow, () => ViewModel.ShowPageCommand.Execute(null));
+            Add(menu, "Rename", true, RenameInPlace);
             Add(menu, "Duplicate", true, () => ViewModel.DuplicatePageCommand.Execute(null));
             Add(menu, "Move left", ViewModel.CanMoveLeft, () => ViewModel.MovePageCommand.Execute("-1"));
             Add(menu, "Move right", ViewModel.CanMoveRight, () => ViewModel.MovePageCommand.Execute("1"));
@@ -76,6 +78,14 @@ namespace Aquila.Views.Pages
             Add(menu, "Delete", true, () => ViewModel.DeletePageCommand.Execute(null));
             menu.IsOpen = true;
         }
+
+        /// <summary>The menu's Rename: the title becomes the field it is, its name selected to type over. Once the menu
+        /// has closed, or closing it takes the focus back.</summary>
+        private void RenameInPlace() => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            PageTitle.Focus();
+            PageTitle.SelectAll();
+        });
 
         private void PageName_LostFocus(object sender, KeyboardFocusChangedEventArgs e) => ViewModel.Rename();
 
