@@ -634,6 +634,7 @@ public sealed class DesktopWidgetService
                 _pages.Add(page);
                 _widgets.AddRange(StarterOn(page, _settings.Current.DashboardPresetId));
                 SaveUnlessEditing();
+                _surfaces.CentreWindow(dashboard);   // never placed, it grew from its corner; placed, it stays put
             }
         }
     }
@@ -1033,7 +1034,8 @@ public sealed class DesktopWidgetService
     private List<DesktopWidgetDefinition> LoadOrSeed()
     {
         var saved = Loaded();
-        if (saved.Count > 0) return saved;
+        // Someone coming from dashboard mode gets its window (OpenWindows), not desktop widgets they never asked for.
+        if (saved.Count > 0 || _settings.Current.DashboardBecame is not null) return saved;
 
         // A Default page on the primary screen, made by the save below (Paginate).
         saved.AddRange(Starter(WidgetSurface.Screen(PrimarySurface(_surfaces.Surfaces).Key), page: string.Empty));
