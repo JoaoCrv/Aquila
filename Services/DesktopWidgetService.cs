@@ -809,6 +809,20 @@ public sealed class DesktopWidgetService
         var moving = widgets.Where(w => w.Page != file).ToList();
         if (page is null || moving.Count == 0) return;
 
+        // Into a window from elsewhere they keep their layout and lose their place on the screen — a window grows to
+        // what it holds, and widgets from the middle of a desktop would stretch it across one — and go together where
+        // the window has room for them; to its corner while it is closed.
+        var to = WidgetSurface.KeyOf(page.Surface);
+        var arriving = moving.Where(w => WidgetSurface.KeyOf(w.Surface) != to).ToList();
+        if (to is not null && WidgetSurface.IsWindow(to) && arriving.Count > 0)
+        {
+            var box = arriving.Select(w => new Rect(w.X, w.Y, w.Width, w.Height)).Aggregate(Rect.Union);
+            var window = _surfaces.Surfaces.FirstOrDefault(s => s.Key == to);
+            var (x, y) = window.Canvas is null ? (0d, 0d) : FreeSpotFor(box.Size, window, arriving);
+            foreach (var definition in arriving)
+                (definition.X, definition.Y) = (definition.X - box.X + x, definition.Y - box.Y + y);
+        }
+
         foreach (var definition in moving)
         {
             definition.Page = page.File;
@@ -1622,12 +1636,22 @@ public sealed class DesktopWidgetService
                 is { } screen)
             saved = (new Point(settings.EditorPanelLeft, settings.EditorPanelTop), _panel.ToDips(screen.WorkingArea));
 
-        // The widgets' box counts only on the primary screen, the one a docked panel stands on. Canvas coordinates
-        // are DIPs from the screen's top-left, and the primary screen's top-left is the desktop's origin.
-        var onPrimary = _selection.Count > 0 && ScreenKeyOf(_selection[0]) == ScreenIdentity.KeyFor(primary);
-        Rect? widget = onPrimary
-            ? _selection.Select(w => new Rect(w.X, w.Y, w.Width, w.Height)).Aggregate(Rect.Union)
-            : null;
+        // The widgets' box counts only where a docked panel stands, the primary screen. A screen's canvas is DIPs from
+        // its top-left, and the primary screen's top-left is the desktop's origin; a window's canvas is mapped onto the
+        // desktop, since a window can stand anywhere on it.
+        Rect? widget = null;
+        var key = _selection.Count > 0 ? ScreenKeyOf(_selection[0]) : null;
+        if (_surfaces.Surfaces.FirstOrDefault(s => s.Key == key) is { Canvas: { } canvas } surface)
+        {
+            var box = _selection.Select(w => new Rect(w.X, w.Y, w.Width, w.Height)).Aggregate(Rect.Union);
+            if (WidgetSurface.IsWindow(surface.Key))
+            {
+                var (from, till) = (canvas.PointToScreen(box.TopLeft), canvas.PointToScreen(box.BottomRight));
+                widget = _panel.ToDips(
+                    System.Drawing.Rectangle.FromLTRB((int)from.X, (int)from.Y, (int)till.X, (int)till.Y));
+            }
+            else if (surface.Key == ScreenIdentity.KeyFor(primary)) widget = box;
+        }
 
         var place = EditMode.PanelPlacement.Choose(_panel.ToDips(primary.WorkingArea), widget, saved, _panel.Width);
         _panel.Place(place);
@@ -2442,17 +2466,23 @@ public sealed class DesktopWidgetService
     /// from there; the primary's top-left is the desktop's origin, so the bar's and the panel's rectangles need no
     /// shifting.
     /// </summary>
-    private (double X, double Y) FreeSpotFor(Size size, DesktopSurfaceService.Surface target)
+    private (double X, double Y) FreeSpotFor(Size size, DesktopSurfaceService.Surface target,
+        IReadOnlyCollection<DesktopWidgetDefinition>? moving = null)
     {
         if (target.Canvas is null) return (32, 150);
-        var widgets = Places().Where(p => p.Screen == target.Label).Select(p => p.Box).ToList();
+        var widgets = Places()
+            .Where(p => p.Screen == target.Label && moving?.Contains(p.Summary.Definition) != true)
+            .Select(p => p.Box).ToList();
 
-        // A window has no bar or panel standing in it, and room as far as a screen: it grows to what it holds.
+        // A window has no bar or panel standing in it. Sized to its widgets it has room as far as a screen, since it
+        // grows to what it holds; sized by hand or maximized it has its own, and a widget past it is out of sight.
         if (WidgetSurface.IsWindow(target.Key))
         {
-            var room = EditMode.FreeSpot.Find(new Rect(SystemParameters.WorkArea.Size), widgets, size,
-                widgets.Count > 0 ? widgets[^1] : null);
-            return (room.X, room.Y);
+            var own = _settings.Current.PageWindows.GetValueOrDefault(target.Key) is { } place
+                && (!place.Fits || place.Maximized);
+            var spot = EditMode.FreeSpot.Find(new Rect(own ? SizeOf(target) : SystemParameters.WorkArea.Size), widgets,
+                size, widgets.Count > 0 ? widgets[^1] : null);
+            return (spot.X, spot.Y);
         }
 
         var screen = System.Windows.Forms.Screen.AllScreens.FirstOrDefault(s => s.Bounds == target.Bounds);
@@ -2876,7 +2906,7 @@ public sealed class DesktopWidgetService
         // it had on a screen — which could stretch the window across the desktop.
         if (WidgetSurface.IsWindow(surface.Key))
         {
-            (x, y) = FreeSpotFor(new Size(definition.Width, definition.Height), surface);
+            (x, y) = FreeSpotFor(new Size(definition.Width, definition.Height), surface, [definition]);
             Canvas.SetLeft(element, x);
             Canvas.SetTop(element, y);
         }

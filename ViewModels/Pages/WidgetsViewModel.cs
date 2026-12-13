@@ -524,9 +524,9 @@ public partial class WidgetsViewModel : ObservableObject
     private void EditPage()
     {
         StartEditing();
-        if (_chosenScreen is null || _chosenPage is null || !IsChosenConnected) return;
+        if (_chosenScreen is null || !IsChosenConnected) return;
         _widgets.EditScreen(_chosenScreen);
-        _widgets.ShowPage(_chosenPage);
+        if (_chosenPage is not null) _widgets.ShowPage(_chosenPage);
     }
 
     /// <summary>
@@ -556,6 +556,10 @@ public partial class WidgetsViewModel : ObservableObject
             window.WindowState = WindowState.Minimized;
 
         _widgets.BeginEditSession();
+
+        // On the screen or window chosen here, however the session was opened — the tray's too. A window whose pages
+        // were all deleted has no page to edit, and its first widget went to the primary screen, behind it.
+        if (_chosenScreen is not null) _widgets.EditScreen(_chosenScreen);
     }
 
     /// <summary>Leaves edit mode, keeping the session's changes or throwing them away. Nothing was written
