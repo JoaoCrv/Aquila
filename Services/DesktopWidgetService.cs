@@ -2299,15 +2299,13 @@ public sealed class DesktopWidgetService
     {
         var kind = WidgetCatalog.For(definition.Kind);
         var title = string.IsNullOrWhiteSpace(definition.Title) ? kind.Name : definition.Title;
-        var where = WidgetSurface.KeyOf(definition.Surface) is not { } key ? "No screen"
-            : WidgetSurface.IsWindow(key) ? WindowLabel(key) : "Desktop";
 
         // A kind that does not need a reading is never broken for want of one.
         if (!kind.NeedsReading && definition.Series.Count == 0)
-            return new WidgetSummary(definition, kind.Name, title, where, null);
+            return new WidgetSummary(definition, kind.Name, title, null, null);
 
         if (definition.Series.Count == 0)
-            return new WidgetSummary(definition, kind.Name, title, where,
+            return new WidgetSummary(definition, kind.Name, title, null,
                 "No reading chosen — nothing to draw.");
 
         // A list is looked for among the lists, never among the sensors — and it is there on every machine, so
@@ -2318,8 +2316,8 @@ public sealed class DesktopWidgetService
 
             return state.Processes.Find(named) is { } list
                 ? new WidgetSummary(definition, kind.Name, title,
-                    $"{where} — {state.Processes.Name} by {list.Name}", null)
-                : new WidgetSummary(definition, kind.Name, title, where, $"There is no list called {named}.");
+                    $"{state.Processes.Name} by {list.Name}", null)
+                : new WidgetSummary(definition, kind.Name, title, null, $"There is no list called {named}.");
         }
 
         // A set by its name, and missing only when this machine has none of it.
@@ -2332,13 +2330,13 @@ public sealed class DesktopWidgetService
         var found = labels.OfType<string>().ToList();
 
         if (found.Count == 0)
-            return new WidgetSummary(definition, kind.Name, title, where,
+            return new WidgetSummary(definition, kind.Name, title, null,
                 $"This machine does not report {string.Join(", ", definition.Series.Select(x => x.SensorIdentifier))}.");
 
         var reads = string.Join(", ", found);
         var missing = labels.Count - found.Count;
 
-        return new WidgetSummary(definition, kind.Name, title, $"{where} — {reads}",
+        return new WidgetSummary(definition, kind.Name, title, reads,
             missing > 0 ? $"{missing} of its readings are not being reported." : null);
     }
 

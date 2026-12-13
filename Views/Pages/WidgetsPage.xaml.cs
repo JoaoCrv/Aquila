@@ -77,12 +77,16 @@ namespace Aquila.Views.Pages
             menu.IsOpen = true;
         }
 
-        private void PageName_LostFocus(object sender, RoutedEventArgs e) => ViewModel.Rename();
+        private void PageName_LostFocus(object sender, KeyboardFocusChangedEventArgs e) => ViewModel.Rename();
 
+        /// <summary>Enter keeps the name, Esc puts the old one back; either way the title is text again, and leaving it
+        /// is what renames.</summary>
         private void PageName_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key != Key.Enter) return;
-            ViewModel.Rename();
+            if (e.Key == Key.Escape) ViewModel.PageName = ViewModel.Chosen?.Name ?? string.Empty;
+            else if (e.Key != Key.Enter) return;
+
+            Keyboard.ClearFocus();
             e.Handled = true;
         }
     }

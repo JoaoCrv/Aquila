@@ -50,6 +50,71 @@
             <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
         </Style>
+
+        <!-- The chosen page's name as its title, renamed in place: text at rest, a field under the pointer and while
+             typed in. Enter keeps the name, Esc puts the old one back. -->
+        <Style x:Key="TitleBox" TargetType="TextBox">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Face" Background="{TemplateBinding Background}" CornerRadius="4"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                            <!-- No Padding here: the text box applies its own Padding to the text, and twice put it 6 px off. -->
+                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Face" Property="Background" Value="{DynamicResource TextControlBackgroundPointerOver}"/>
+                                <Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Face" Property="Background" Value="{DynamicResource TextControlBackgroundFocused}"/>
+                                <Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Aquila.Chrome.Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A folder's heading in the list, which opens and shuts it: a chevron, then whatever it is given. -->
+        <Style x:Key="FolderToggle" TargetType="ToggleButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Padding" Value="6,4"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Face" Background="{TemplateBinding Background}" CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon x:Name="Chevron" Symbol="ChevronRight20" FontSize="14" Margin="0,0,6,0"
+                                               VerticalAlignment="Center"/>
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chevron" Property="Symbol" Value="ChevronDown20"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Face" Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Page.Resources>
 
     <StackPanel Margin="20,0,20,20">
@@ -304,21 +369,20 @@
                                        IsEnabled="{Binding ViewModel.IsChosenConnected}"
                                        Command="{Binding ViewModel.AddWidgetCommand}"/>
                             <ui:Button Content="Edit this page" Icon="{ui:SymbolIcon Edit24}" Appearance="Primary" Margin="0,0,8,0"
+                                       ToolTip="Editing minimizes Aquila so you can see the desktop."
                                        IsEnabled="{Binding ViewModel.IsChosenConnected}"
                                        Command="{Binding ViewModel.EditPageCommand}"/>
                             <ui:Button Style="{StaticResource IconButton}" Icon="{ui:SymbolIcon MoreHorizontal24}"
                                        ToolTip="More" AutomationProperties.Name="More" Click="More_Click"/>
                         </StackPanel>
-                        <TextBlock Text="{Binding ViewModel.Chosen.Name}" FontSize="16" FontWeight="SemiBold"
-                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <TextBox Style="{StaticResource TitleBox}" HorizontalAlignment="Left" MinWidth="80" Margin="-9,0,12,0"
+                                 VerticalAlignment="Center" ToolTip="Rename" AutomationProperties.Name="Page name"
+                                 Text="{Binding ViewModel.PageName, UpdateSourceTrigger=PropertyChanged}"
+                                 LostKeyboardFocus="PageName_LostFocus" KeyDown="PageName_KeyDown"/>
                     </DockPanel>
 
-                    <ui:CardControl Icon="{ui:SymbolIcon Rename24}" Header="Name">
-                        <ui:TextBox MinWidth="220" Text="{Binding ViewModel.PageName, UpdateSourceTrigger=PropertyChanged}"
-                                    LostFocus="PageName_LostFocus" KeyDown="PageName_KeyDown"/>
-                    </ui:CardControl>
-
-                    <TextBlock Style="{StaticResource SettingHint}" Margin="2,8,0,8"
+                    <TextBlock Style="{StaticResource SettingHint}" Margin="2,0,0,8"
+                               Visibility="{Binding ViewModel.ShowsEditHint, Converter={StaticResource BoolToVisibility}}"
                                Text="Editing minimizes Aquila so you can see the desktop. Click a widget to change it; a bar at the top adds widgets, finds them, switches pages, and saves or discards your changes."/>
 
                     <!-- An empty page — a new one, or one emptied — is offered the starter page too, not only a screen
@@ -339,24 +403,30 @@
                          invisible is indistinguishable from deleted — this is the only place the difference shows. -->
                     <ItemsControl ItemsSource="{Binding ViewModel.Widgets}">
                         <ItemsControl.Resources>
-                            <DataTemplate DataType="{x:Type vm:FolderLine}">
-                                <StackPanel Orientation="Horizontal" Margin="4,10,0,6">
-                                    <ui:SymbolIcon Symbol="Folder24" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding Count}" Opacity="0.6" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            <DataTemplate DataType="{x:Type vm:FolderGroup}">
+                                <StackPanel>
+                                    <ToggleButton x:Name="Toggle" Style="{StaticResource FolderToggle}" Margin="-2,6,0,4"
+                                                  IsChecked="{Binding IsOpen}" AutomationProperties.Name="{Binding Name}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="Folder24" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Count}" Opacity="0.6" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                            <!-- A shut folder still says when something in it cannot draw. -->
+                                            <ui:SymbolIcon Symbol="Warning24" FontSize="16" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource Aquila.Chrome.Caution}"
+                                                           Visibility="{Binding HasProblem, Converter={StaticResource BoolToVisibility}}"/>
+                                        </StackPanel>
+                                    </ToggleButton>
+                                    <ItemsControl ItemsSource="{Binding Widgets}" Margin="28,0,0,0"
+                                                  Visibility="{Binding IsChecked, ElementName=Toggle, Converter={StaticResource BoolToVisibility}}"/>
                                 </StackPanel>
                             </DataTemplate>
                             <DataTemplate DataType="{x:Type vm:WidgetLine}">
-                                <ui:CardControl>
-                                    <ui:CardControl.Style>
-                                        <Style TargetType="ui:CardControl" BasedOn="{StaticResource {x:Type ui:CardControl}}">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Inside}" Value="True">
-                                                    <Setter Property="Margin" Value="28,0,0,0"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </ui:CardControl.Style>
+                                <!-- Clicked: edit mode on the page, with this widget chosen. -->
+                                <ui:CardControl ToolTip="Edit on the desktop"
+                                                Command="{Binding DataContext.ViewModel.EditWidgetCommand,
+                                                          RelativeSource={RelativeSource AncestorType=Page}}"
+                                                CommandParameter="{Binding}">
                                     <ui:CardControl.Icon>
                                         <ui:SymbolIcon Symbol="Warning24"
                                                        Foreground="{DynamicResource Aquila.Chrome.Caution}"
@@ -365,7 +435,8 @@
                                     <ui:CardControl.Header>
                                         <StackPanel>
                                             <TextBlock Text="{Binding Summary.Title}"/>
-                                            <TextBlock Style="{StaticResource SettingHint}" Text="{Binding Summary.Detail}"/>
+                                            <TextBlock Style="{StaticResource SettingHint}" Text="{Binding Summary.Detail}"
+                                                       Visibility="{Binding Summary.Detail, Converter={StaticResource NullToCollapsed}}"/>
                                             <!-- The reason, not just the fact: "no reading chosen" and "its sensor is
                                                  gone" are different problems and want different fixes. -->
                                             <TextBlock Style="{StaticResource SettingHint}" TextWrapping="Wrap"

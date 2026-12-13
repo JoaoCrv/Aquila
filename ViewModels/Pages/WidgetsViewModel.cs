@@ -23,9 +23,26 @@ public sealed record PageCard(string File, string Name, string Detail, bool Show
 /// <summary>The "New page" tile after the thumbnails, as large as one.</summary>
 public sealed record NewPageTile(double Width, double Height);
 
-/// <summary>A folder heading in the chosen page's list, and a widget under it or on its own.</summary>
-public sealed record FolderLine(string Name, string Count);
-public sealed record WidgetLine(WidgetSummary Summary, bool Inside);
+/// <summary>A widget in the chosen page's list.</summary>
+public sealed record WidgetLine(WidgetSummary Summary);
+
+/// <summary>
+/// A folder in the chosen page's list, its widgets under it, open or shut. Open is what the user left it at, kept by the
+/// view model across rebuilds — the list is built again whenever the desktop turns a page.
+/// </summary>
+public sealed class FolderGroup(string name, string count, IReadOnlyList<WidgetLine> widgets, bool open, Action<bool> keep)
+{
+    public string Name => name;
+    public string Count => count;
+    public IReadOnlyList<WidgetLine> Widgets => widgets;
+    public bool HasProblem => widgets.Any(w => w.Summary.HasProblem);
+
+    public bool IsOpen
+    {
+        get => open;
+        set { open = value; keep(value); }
+    }
+}
 
 /// <summary>A choice of how often a screen's pages turn.</summary>
 public sealed record TurnInterval(int Seconds, string Label);
@@ -55,7 +72,10 @@ public partial class WidgetsViewModel : ObservableObject
     /// <summary>While the form is being filled, so the rotation fields write nothing back.</summary>
     private bool _filling;
 
-    /// <summary>The page whose name the Name field holds — filled again only for another page, so the desktop turning a
+    /// <summary>The folders opened or shut by hand, by page and name. Shut by default on a long page.</summary>
+    private readonly Dictionary<string, bool> _openFolders = [];
+
+    /// <summary>The page whose name the title field holds — filled again only for another page, so the desktop turning a
     /// page while a name is being typed does not take the typing away.</summary>
     private string? _namedPage;
 
@@ -112,6 +132,9 @@ public partial class WidgetsViewModel : ObservableObject
     [ObservableProperty] private string _windowHint = string.Empty;
     [ObservableProperty] private string _openWindowLabel = string.Empty;
     [ObservableProperty] private string _startHint = string.Empty;
+
+    /// <summary>What editing does, said under the page until the edit bar's first-time tip has been seen.</summary>
+    [ObservableProperty] private bool _showsEditHint;
 
     public void Shown()
     {
@@ -193,6 +216,7 @@ public partial class WidgetsViewModel : ObservableObject
         Rotate = rule.Rotate;
 
         FillWidgets(summaries.Where(w => w.Definition.Page == _chosenPage).ToList());
+        ShowsEditHint = !_settings.Current.EditTipSeen;
         _filling = false;
     }
 
@@ -209,15 +233,25 @@ public partial class WidgetsViewModel : ObservableObject
             screen.Size.Width * scale, screen.Size.Height * scale, blocks);
     }
 
-    /// <summary>Each folder where its frontmost widget stands, its widgets under it — the edit bar's order.</summary>
+    /// <summary>Each folder where its frontmost widget stands, its widgets under it — the edit bar's order. On a long
+    /// page the folders start shut, except one holding a widget that cannot draw.</summary>
     private void FillWidgets(List<WidgetSummary> onPage)
     {
         Widgets.Clear();
+        var shut = onPage.Count > 12;
         var front = Layers.FrontToBack([.. onPage.Select(w => w.Definition.ZIndex)]);
         foreach (var (folder, at) in Folders.Listed([.. front.Select(i => onPage[i].Definition.Group)]))
         {
-            if (folder.Length > 0) Widgets.Add(new FolderLine(folder, Plural(at.Count, "widget")));
-            foreach (var k in at) Widgets.Add(new WidgetLine(onPage[front[k]], folder.Length > 0));
+            var lines = at.Select(k => new WidgetLine(onPage[front[k]])).ToList();
+            if (folder.Length == 0)
+            {
+                foreach (var line in lines) Widgets.Add(line);
+                continue;
+            }
+
+            var key = $"{_chosenPage}/{folder}";
+            var open = _openFolders.GetValueOrDefault(key, !shut || lines.Any(l => l.Summary.HasProblem));
+            Widgets.Add(new FolderGroup(folder, Plural(at.Count, "widget"), lines, open, kept => _openFolders[key] = kept));
         }
         IsPageEmpty = onPage.Count == 0;
     }
@@ -381,6 +415,18 @@ public partial class WidgetsViewModel : ObservableObject
         await _widgets.RemoveWindow(key);
         if (!_widgets.PagesByScreen().Any(s => s.Key == key)) _chosenScreen = null;
         Refresh();
+    }
+
+    /// <summary>A widget in the list, clicked: edit mode on its page with it chosen — the way to reach one that draws
+    /// nothing.</summary>
+    [RelayCommand]
+    private void EditWidget(WidgetLine? line)
+    {
+        if (line is null || !IsChosenConnected) return;
+        if (!ShowOnDesktop) ShowOnDesktop = true;
+
+        EditPage();
+        _widgets.Select(line.Summary.Definition);
     }
 
     /// <summary>Forgets a widget, from the list rather than from the desktop — the way to reach one that
