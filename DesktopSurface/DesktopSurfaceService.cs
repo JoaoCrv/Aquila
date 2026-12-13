@@ -98,7 +98,7 @@ public sealed class DesktopSurfaceService(Func<IDesktopAnchor> anchorFactory,
     {
         if (_windows.Find(w => w.Key == key) is { } open)
         {
-            if (activate) open.Activate();
+            if (activate) open.BringToFront();
             return;
         }
 
@@ -106,11 +106,10 @@ public sealed class DesktopSurfaceService(Func<IDesktopAnchor> anchorFactory,
         Wire(window);
         window.Placed += () =>
             WindowPlaced?.Invoke(key, window.Place, window.Fits, window.Maximized);
-        window.ClosedByUser += () =>
-        {
-            _windows.Remove(window);
-            WindowClosed?.Invoke(key);
-        };
+        // Gone however it went — its user, the app, or a WM_CLOSE from elsewhere — so a closed window is never listed
+        // as open. Only its user's closing keeps it closed at the next start.
+        window.Closed += (_, _) => _windows.Remove(window);
+        window.ClosedByUser += () => WindowClosed?.Invoke(key);
         _windows.Add(window);
         window.Show();
         if (_editing) window.SetEditing(true);

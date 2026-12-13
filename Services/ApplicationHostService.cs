@@ -54,7 +54,9 @@ namespace Aquila.Services
         /// </summary>
         public Task StopAsync(CancellationToken cancellationToken)
         {
-            serviceProvider.GetRequiredService<DesktopWidgetService>().EndEditSession(save: true);
+            var widgets = serviceProvider.GetRequiredService<DesktopWidgetService>();
+            widgets.EndEditSession(save: true);
+            widgets.SaveWindowPlaces();   // a window moved in the last second before quitting
             return Task.CompletedTask;
         }
     }

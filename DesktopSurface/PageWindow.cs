@@ -148,6 +148,14 @@ internal sealed class PageWindow : FluentWindow, ISurfaceWindow
             0, 0, NativeMethods.SwpNoSize | NativeMethods.SwpNoZOrder | NativeMethods.SwpNoActivate);
     });
 
+    /// <summary>In front and up — out of the taskbar too, if it was minimized, which activating alone does not undo.
+    /// </summary>
+    public void BringToFront()
+    {
+        if (WindowState == WindowState.Minimized) WindowState = _shownAs;
+        Activate();
+    }
+
     /// <summary>What the title bar and the taskbar say — the page on show.</summary>
     public void Retitle(string text) => Title = _bar.Title = text;
 

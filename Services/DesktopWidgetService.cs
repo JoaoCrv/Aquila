@@ -666,12 +666,15 @@ public sealed class DesktopWidgetService
     private static string WindowLabel(string key) =>
         WidgetSurface.NumberOf(key) is { } number ? $"Window {number}" : key;
 
-    /// <summary>Each open window's title is the page it shows.</summary>
+    /// <summary>Each open window's title is the page it shows, or its own name while it shows none — its last page
+    /// deleted or moved away.</summary>
     private void RetitleWindows()
     {
-        foreach (var (file, surface) in _shown)
-            if (WidgetSurface.IsWindow(surface.Key) && _pages.Find(p => p.File == file) is { } page)
-                _surfaces.RetitleWindow(surface.Key, page.Name);
+        foreach (var surface in _surfaces.Surfaces.Where(s => WidgetSurface.IsWindow(s.Key)))
+        {
+            var file = _shown.FirstOrDefault(s => s.Value.Key == surface.Key).Key;
+            _surfaces.RetitleWindow(surface.Key, _pages.Find(p => p.File == file)?.Name ?? WindowLabel(surface.Key));
+        }
     }
 
     /// <summary>A window moved or sized is remembered at once and written a second later: a drag moves it many times.
@@ -695,6 +698,14 @@ public sealed class DesktopWidgetService
 
     private System.Windows.Threading.DispatcherTimer? _placeSave;
 
+    /// <summary>A window's place still waiting for its second, written now: the app is on its way out.</summary>
+    public void SaveWindowPlaces()
+    {
+        if (_placeSave is not { IsEnabled: true }) return;
+        _placeSave.Stop();
+        _settings.Save();
+    }
+
     /// <summary>A window the user closed stays closed, at the next start too, until it is opened from the Widgets page.
     /// Its widgets go with it — drawn again from nothing, like a screen unplugged.</summary>
     private void OnWindowClosed(string key)
@@ -703,6 +714,7 @@ public sealed class DesktopWidgetService
         _settings.Save();
         if (_editedScreen == key) _editedScreen = null;
         Populate();
+        KeepSelection();   // its widgets left the screen: the panel lets go of them
         RefreshBarSoon();
     }
 
