@@ -340,11 +340,13 @@ public partial class WidgetsViewModel : ObservableObject
         Refresh();
     }
 
+    /// <summary>Deletes a page — the one whose thumbnail's corner was clicked, or the chosen one, from its menu.
+    /// </summary>
     [RelayCommand]
-    private async Task DeletePage()
+    private async Task DeletePage(PageCard? card)
     {
-        if (_chosenPage is null) return;
-        await _widgets.DeletePage(_chosenPage);
+        if ((card?.File ?? _chosenPage) is not { } file) return;
+        await _widgets.DeletePage(file);
         Refresh();
     }
 

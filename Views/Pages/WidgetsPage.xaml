@@ -185,39 +185,62 @@
                                 CommandParameter="{Binding}"
                                 MouseRightButtonUp="PageTile_RightClick">
                             <StackPanel>
-                                <Border CornerRadius="8" BorderThickness="2" HorizontalAlignment="Left">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
-                                            <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Chosen}" Value="True">
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource Aquila.Chrome.Accent}"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <ItemsControl ItemsSource="{Binding Blocks}" Width="{Binding Width}" Height="{Binding Height}"
-                                                  ClipToBounds="True">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <Canvas/>
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemContainerStyle>
-                                            <Style TargetType="ContentPresenter">
-                                                <Setter Property="Canvas.Left" Value="{Binding X}"/>
-                                                <Setter Property="Canvas.Top" Value="{Binding Y}"/>
+                                <Grid HorizontalAlignment="Left">
+                                    <Border CornerRadius="8" BorderThickness="2">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+                                                <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Chosen}" Value="True">
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource Aquila.Chrome.Accent}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
                                             </Style>
-                                        </ItemsControl.ItemContainerStyle>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Width="{Binding Width}" Height="{Binding Height}" CornerRadius="2"
-                                                        Background="{DynamicResource Aquila.Chrome.Accent}" Opacity="0.35"/>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </Border>
+                                        </Border.Style>
+                                        <ItemsControl ItemsSource="{Binding Blocks}" Width="{Binding Width}" Height="{Binding Height}"
+                                                      ClipToBounds="True">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <Canvas/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemContainerStyle>
+                                                <Style TargetType="ContentPresenter">
+                                                    <Setter Property="Canvas.Left" Value="{Binding X}"/>
+                                                    <Setter Property="Canvas.Top" Value="{Binding Y}"/>
+                                                </Style>
+                                            </ItemsControl.ItemContainerStyle>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Width="{Binding Width}" Height="{Binding Height}" CornerRadius="2"
+                                                            Background="{DynamicResource Aquila.Chrome.Accent}" Opacity="0.35"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Border>
+                                    <!-- Delete, in the thumbnail's corner: on the chosen page, and on any under the pointer.
+                                         The page's menu keeps it too, for the keyboard. -->
+                                    <ui:Button Icon="{ui:SymbolIcon Delete20}" Width="26" Height="26" Margin="0,6,6,0"
+                                               HorizontalAlignment="Right" VerticalAlignment="Top"
+                                               ToolTip="Delete page" AutomationProperties.Name="Delete page"
+                                               Command="{Binding DataContext.ViewModel.DeletePageCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                               CommandParameter="{Binding}">
+                                        <ui:Button.Style>
+                                            <Style TargetType="ui:Button" BasedOn="{StaticResource IconButton}">
+                                                <Setter Property="Visibility" Value="Hidden"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Chosen}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ui:Button.Style>
+                                    </ui:Button>
+                                </Grid>
                                 <StackPanel Orientation="Horizontal" Margin="2,6,0,0">
                                     <TextBlock Text="{Binding Name}" FontSize="14" VerticalAlignment="Center"/>
                                     <Grid Margin="8,0,0,0" VerticalAlignment="Center"
