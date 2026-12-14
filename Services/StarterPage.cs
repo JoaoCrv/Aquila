@@ -244,13 +244,14 @@ public static class StarterPage
 
     /// <summary>A GPU's card: its chart, then its numbers three to a row — two rows always, more where there is room —
     /// of whatever it reports, in this order. An integrated one has no hot spot, VRAM or fan, and shows what it has
-    /// instead.</summary>
+    /// instead — but not its SoC clock and power, which an AMD iGPU reports in some sessions and not in others: two
+    /// windows made while it did held two widgets that drew nothing the next day, each a notice.</summary>
     private static (string, DesktopWidgetDefinition?[][], DesktopWidgetDefinition?[][]) Gpu(GpuNode gpu, string folder)
     {
         var numbers = NumberRows(("Temperature", gpu.Temperature.Primary), ("Clock", gpu.Clock.Core),
             ("Power", gpu.Power.Package), ("Hot spot", gpu.Temperature.Secondary), ("VRAM", gpu.Load.Memory),
             ("Fan", gpu.Fan.Primary), ("Memory used", gpu.Data.Used), ("Memory clock", gpu.Clock.Memory),
-            ("SoC clock", gpu.Clock.Soc), ("Shared memory", gpu.Data.SharedUsed), ("SoC power", gpu.Power.Soc));
+            ("Shared memory", gpu.Data.SharedUsed));
         return (folder, [[Across(Chart(gpu.Name ?? folder, ("", gpu.Load.Core)))], .. numbers.Take(2)], [.. numbers.Skip(2)]);
     }
 

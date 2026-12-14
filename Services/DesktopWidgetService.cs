@@ -250,8 +250,8 @@ public sealed class DesktopWidgetService
             silent.Count == 1
                 ? "A widget is not being drawn"
                 : $"{silent.Count} widgets are not being drawn",
-            $"{string.Join(", ", silent)} — the readings they name are not on this machine. They are kept, "
-            + "and come back on their own if it reports them again.",
+            $"{string.Join(", ", silent)} — this machine is not reporting the readings they name. They are kept, "
+            + "and come back on their own when it does.",
             Models.StatusKind.Caution);
     }
 
@@ -2383,7 +2383,7 @@ public sealed class DesktopWidgetService
 
         if (found.Count == 0)
             return new WidgetSummary(definition, kind.Name, title, null,
-                $"This machine does not report {string.Join(", ", definition.Series.Select(x => x.SensorIdentifier))}.");
+                $"This machine is not reporting {string.Join(", ", definition.Series.Select(x => x.SensorIdentifier))}.");
 
         var reads = string.Join(", ", found);
         var missing = labels.Count - found.Count;
