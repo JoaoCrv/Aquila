@@ -17,12 +17,13 @@ public static class Pictures
     /// <summary>What the file picker offers, and what a name must end in.</summary>
     public static readonly string[] Extensions = [".png", ".jpg", ".jpeg"];
 
-    /// <summary>A bare file name with a picture's extension: no folder, no drive, no stream — so it can only name a
-    /// file inside assets.</summary>
+    /// <summary>A bare file name with a picture's extension: no folder, no drive, no stream, no device — so it can only
+    /// name a file inside assets.</summary>
     public static bool IsName(string name) =>
         name.Length > 0
         && name == Path.GetFileName(name)
         && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+        && !AquilaPaths.IsDevice(name)
         && Extensions.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase);
 
     public static string PathOf(string name) => Path.Combine(AquilaPaths.Assets, name);

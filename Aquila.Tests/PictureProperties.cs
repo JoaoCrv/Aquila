@@ -51,6 +51,10 @@ public sealed class PictureProperties
     [InlineData("x.png:stream")]
     [InlineData("x.gif")]
     [InlineData("x.png.exe")]
+    [InlineData("nul.png")]
+    [InlineData("COM1.jpg")]
+    [InlineData("con.old.png")]
+    [InlineData("lpt³ .png")]
     public void A_path_or_another_kind_of_file_is_not(string name) => Assert.False(Pictures.IsName(name));
 
     /// <summary>A picture brought in keeps its name when it is free, and otherwise takes one no other picture has.</summary>

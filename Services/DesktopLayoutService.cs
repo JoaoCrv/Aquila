@@ -321,14 +321,6 @@ public sealed class DesktopLayoutService(ILogger<DesktopLayoutService> logger)
         return ordered[(ordered.FindIndex(p => p.File == current) + 1) % ordered.Count].File;
     }
 
-    /// <summary>Names Windows keeps for devices, which no file may take, whatever its extension.</summary>
-    private static readonly HashSet<string> Reserved =
-    [
-        "con", "prn", "aux", "nul",
-        "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
-        "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
-    ];
-
     /// <summary>
     /// The file a page of that name is saved as: lower case, letters and digits, a hyphen for anything else
     /// ("Default page" → <c>default-page.json</c>), and a number after it while that name is taken
@@ -345,7 +337,7 @@ public sealed class DesktopLayoutService(ILogger<DesktopLayoutService> logger)
 
         var stem = slug.ToString().TrimEnd('-');
         if (stem.Length == 0) stem = "page";
-        if (Reserved.Contains(stem)) stem += "-page";
+        if (AquilaPaths.IsDevice(stem)) stem += "-page";
 
         var file = stem + ".json";
         for (var n = 2; taken(file); n++) file = $"{stem}-{n}.json";

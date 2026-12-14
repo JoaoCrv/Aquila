@@ -24,4 +24,15 @@ public static class AquilaPaths
     /// <summary>The user's own presets, one JSON file each. Same reasoning as profiles, which these
     /// replace: a preset is meant to be copied, edited and sent to someone else.</summary>
     public static string Presets => Path.Combine(Root, "presets");
+
+    /// <summary>Whether a file name is one Windows keeps for a device — CON, NUL, COM1… — whatever follows it: "nul.png"
+    /// and "nul .old.png" both open the null device, so no file can be called that.</summary>
+    public static bool IsDevice(string fileName) => Devices.Contains(fileName.Split('.')[0].TrimEnd(' '));
+
+    private static readonly HashSet<string> Devices = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "con", "prn", "aux", "nul",
+        "com0", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "com¹", "com²", "com³",
+        "lpt0", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9", "lpt¹", "lpt²", "lpt³",
+    };
 }

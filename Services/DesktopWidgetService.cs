@@ -2739,7 +2739,9 @@ public sealed class DesktopWidgetService
     private static System.Windows.Media.Imaging.BitmapSource? PictureFor(Border border, DesktopWidgetDefinition definition,
         Size box)
     {
-        if (definition.Image.Length == 0 || box.Width <= 0 || box.Height <= 0)
+        // Only a kind that takes one: a Backdrop turned into something else keeps its picture for if it is turned back,
+        // but does not draw it.
+        if (!WidgetCatalog.For(definition.Kind).HasImage || definition.Image.Length == 0 || box.Width <= 0 || box.Height <= 0)
         {
             border.ClearValue(PictureProperty);
             return null;
