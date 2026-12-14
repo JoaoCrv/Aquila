@@ -180,3 +180,57 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           gh release create $env:TAG ./releases/* --title "Aquila $env:TAG" --notes-file release-notes.md
+
+  # Windows Package Manager (2026-12-14): every release becomes a pull request at microsoft/winget-pkgs, where
+  # JoaoCrv.Aquila has been since 2.3.0. The manifests are ours, filled from .github/winget — so the .NET runtime they
+  # depend on follows <TargetFramework>, as Setup's does — and Microsoft's wingetcreate, at a fixed version whose hash
+  # is checked here, only submits them. winget-releaser was the shorter road and was turned down: it installs
+  # cargo-binstall from @main and the newest Komac, code nobody pinned.
+  # A job of its own, with read access only: the release is published by now, so a failure here costs the winget
+  # update and never the release. Optional like VirusTotal: without a WINGET_TOKEN secret it does nothing. The token
+  # is a classic one with public_repo — a pull request across owners needs it — and wingetcreate reads it from its
+  # environment, where it cannot reach the log as a command-line argument can.
+  winget:
+    needs: release
+    runs-on: windows-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Submit to winget
+        shell: pwsh
+        env:
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          if (-not $env:WINGET_CREATE_GITHUB_TOKEN) { 'No WINGET_TOKEN secret: winget is not updated.'; exit 0 }
+
+          $version = $env:TAG.TrimStart('v')
+          Invoke-WebRequest "https://github.com/$env:REPOSITORY/releases/download/$env:TAG/Aquila-win-Setup.exe" -OutFile Setup.exe
+          $sha = (Get-FileHash Setup.exe -Algorithm SHA256).Hash
+
+          $xml = [xml](Get-Content Aquila.csproj)
+          $tfm = @($xml.Project.PropertyGroup | ForEach-Object { $_.TargetFramework } | Where-Object { $_ })[0]
+          if (-not ($tfm -match '^net(\d+)\.0-windows')) { throw "Unexpected <TargetFramework>: '$tfm'" }
+          $dotnet = $Matches[1]
+
+          $out = "winget/$version"
+          New-Item -ItemType Directory $out | Out-Null
+          foreach ($template in Get-ChildItem .github/winget -Filter *.yaml) {
+            (Get-Content $template.FullName -Raw).Replace('{{VERSION}}', $version).Replace('{{SHA256}}', $sha).
+              Replace('{{DOTNET}}', $dotnet).Replace('{{RELEASE_DATE}}', (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')) |
+              Set-Content (Join-Path $out $template.Name) -NoNewline
+          }
+
+          Invoke-WebRequest 'https://github.com/microsoft/winget-create/releases/download/v1.28.1.0/wingetcreate.exe' -OutFile wingetcreate.exe
+          if ((Get-FileHash wingetcreate.exe -Algorithm SHA256).Hash -ne '63D980BA79E97042395BD6EB5992C2DB9E01E9E7A8A22958A95C288F27310413') {
+            throw 'wingetcreate.exe is not the file pinned here'
+          }
+          ./wingetcreate.exe submit --prtitle "JoaoCrv.Aquila $version" --no-open $out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
