@@ -85,6 +85,9 @@ public sealed class DesktopWidgetService
     /// a screen with none gives it a Default page.</summary>
     private List<WidgetPage> _pagesAtStart = [];
 
+    /// <summary>The windows made during the session, for Discard: they go with it, having no page to go back to.</summary>
+    private readonly List<string> _windowsMadeInSession = [];
+
     /// <summary>The widgets a preset was actually edited THROUGH during this session. A variant follows
     /// these and not everything wearing the preset, so "make the clock different" can be answered without
     /// dragging the other five widgets along with it.</summary>
@@ -729,6 +732,7 @@ public sealed class DesktopWidgetService
 
         windows[key] = new PageWindowPlace();
         _settings.Save();
+        if (_snapshot is not null) _windowsMadeInSession.Add(key);
         OpenPageWindow(key);
         return key;
     }
@@ -785,14 +789,19 @@ public sealed class DesktopWidgetService
 
         _widgets.RemoveAll(w => files.Contains(w.Page));
         _pages.RemoveAll(p => files.Contains(p.File));
+        ForgetWindow(key);
+        SaveUnlessEditing();
+        Populate();
+    }
+
+    /// <summary>A window closed, and everything settings keep about it gone.</summary>
+    private void ForgetWindow(string key)
+    {
         _settings.Current.PageWindows.Remove(key);
         _settings.Current.ShowingPages.Remove(key);
         _settings.Current.PageRotation.Remove(key);
         _settings.Save();
-
         _surfaces.CloseWindow(key);
-        SaveUnlessEditing();
-        Populate();
     }
 
     private static string Plural(int count, string one, string many) => count == 1 ? one : string.Format(many, count);
@@ -1927,6 +1936,10 @@ public sealed class DesktopWidgetService
             // it did not have.
             _pages = _pagesAtStart;
 
+            // A window made during the session has no page now — none was named after it at the start — and would
+            // stand empty: the Home's Customize pressed mid-session, a New window given a page.
+            foreach (var key in _windowsMadeInSession) ForgetWindow(key);
+
             // Only when something actually differs. Rebuilding every widget to restore a layout identical
             // to the one on screen is work the user would see as a flicker and nothing else.
             if (changed)
@@ -1937,6 +1950,7 @@ public sealed class DesktopWidgetService
             else if (dressed) RestyleAll();
         }
 
+        _windowsMadeInSession.Clear();
         ScheduleRotation();   // the pages turn again, each count from the start
     }
 
