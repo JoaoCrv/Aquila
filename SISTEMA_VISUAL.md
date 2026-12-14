@@ -441,6 +441,14 @@ Guarda também o **preset aconselhado**, e essa é a **única ligação entre os
   alguém escolheu à mão ficam quietos — senão apaga-se a variação por widget que o modelo existe para dar;
 - uma segunda opção, explícita e que **diga o que faz**, põe todos os widgets nele.
 
+**O Fluent não tem `theme.json`, e aconselha à mesma — um preset por lado** (2026-12-14,
+`ThemeCatalog.SuggestedPreset`): Ember no escuro, **Paper** no claro. O fundo de um preset é uma cor, e todos os que
+havia eram escuros, por isso o Fluent claro mostrava caixas escuras numa janela clara. Pergunta-se quando o
+utilizador muda o tema ou o lado — nas definições ou no botão da barra de título —, **nunca quando o Windows muda
+sozinho** ao fim do dia: uma pergunta todas as tardes aprende-se a ignorar. E não se pergunta se o preset já está em
+uso. As três respostas são curtas ("Use it", "Use it everywhere", "Not now"), porque três botões partilham a largura
+da caixa e as palavras longas ficavam cortadas a meio.
+
 **Só nesta direcção.** Um tema escolhe-se uma vez, nas definições; um preset escolhe-se muitas, widget a
 widget. Se um preset sugerisse um tema, apareceria "queres mudar a app toda?" a cada gauge que vestisses.
 

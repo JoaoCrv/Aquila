@@ -6,8 +6,8 @@
 
 **A free, open-source Windows hardware monitor.**
 
-Real-time CPU, GPU, RAM, network and storage metrics in a clean, responsive dashboard — and on your desktop,
-as widgets you design.
+Real-time CPU, GPU, RAM, network and storage metrics in widgets you design — on the app's Home, in windows of
+their own and on your desktop.
 
 [![Download](https://img.shields.io/github/v/release/JoaoCrv/Aquila?label=Download&style=for-the-badge)](https://github.com/JoaoCrv/Aquila/releases/latest)
 [![License](https://img.shields.io/badge/license-MPL--2.0-blue?style=for-the-badge)](LICENSE)
@@ -26,7 +26,7 @@ as widgets you design.
 <br />
 
 <p align="center">
-  <img src="Assets/Screenshots/home-aquila.png" width="720" alt="Aquila's dashboard in the Aquila theme" />
+  <img src="Assets/Screenshots/home-aquila.png" width="720" alt="Aquila's Home in the Aquila theme: the processor, the graphics card, memory, drives, network, power, temperatures and fans, each drawn by widgets" />
 </p>
 
 ## Download
@@ -89,19 +89,20 @@ rings and the busiest applications — and the preview, which shows every widget
 ### Themes
 
 More than one look for the app itself: **Aquila**, its own dark theme, and **Fluent**, which takes your Windows
-accent colour and comes in light and dark — or follows Windows as it switches between them.
+accent colour and comes in light and dark — or follows Windows as it switches between them. Each offers the preset
+made for it: Ember for the dark ones, Paper for Fluent light.
 
-<img src="Assets/Screenshots/themes.png" alt="Three windows overlapping: the dashboard in Fluent light, Fluent dark and the Aquila theme" />
+<img src="Assets/Screenshots/themes.png" alt="Three windows overlapping: the Home in Fluent light with the Paper preset, in Fluent dark and in the Aquila theme" />
 
 ### Presets
 
 A preset decides how readings are drawn — the colours a value moves through as it climbs, the typefaces, the
-dials, lines and bars. Four come built in: **Ember**, **Classic**, **Signal** and **Sky**. Every one is editable, and the
-widgets wearing it change as you edit; a built-in is never overwritten, your changes are kept as a copy of your
-own. Start a new preset from any other, and export or import them as files. The dashboard wears
-one, and every desktop widget can wear its own.
+dials, lines and bars. Five come built in: **Ember**, **Classic**, **Signal** and **Sky**, and **Paper** for light
+themes. Every one is editable, and the widgets wearing it change as you edit; a built-in is never overwritten, your
+changes are kept as a copy of your own. Start a new preset from any other, and export or import them as files. The
+Home wears one, and every widget can wear its own.
 
-<img src="Assets/Screenshots/presets.png" alt="Four windows side by side: the same dashboard in the Ember, Classic, Signal and Sky presets" />
+<img src="Assets/Screenshots/presets.png" alt="Four windows side by side: the same Home in the Ember, Classic, Signal and Sky presets" />
 
 ### Sensors and storage
 
