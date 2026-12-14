@@ -94,4 +94,13 @@ public sealed class ThemeCatalog(ILogger<ThemeCatalog> logger)
         return side is null ? null : $"pack://application:,,,/Themes/{theme.Id}/{side}.xaml";
     }
 
+    /// <summary>
+    /// The preset a look of the window was made to go with: the theme's own, from its manifest; for Fluent, which has
+    /// none, Ember on the dark side and Paper on the light — a preset's background is a colour, and Ember's is dark.
+    /// </summary>
+    public string? SuggestedPreset(string? id, bool dark) =>
+        For(id) is { } theme ? theme.SuggestedPreset
+        : id == Fluent ? (dark ? "ember" : "paper")
+        : null;
+
 }

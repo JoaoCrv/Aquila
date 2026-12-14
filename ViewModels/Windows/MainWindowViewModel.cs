@@ -28,8 +28,13 @@ namespace Aquila.ViewModels.Windows
         public string ThemeToggleTooltip =>
             _appearance.IsDark ? "Switch to light" : "Switch to dark";
 
+        /// <summary>The other side, and the preset it suggests — Paper on Fluent's light one, as Settings asks.</summary>
         [RelayCommand]
-        private void ToggleTheme() => _appearance.ToggleBrightness();
+        private async Task ToggleTheme()
+        {
+            _appearance.ToggleBrightness();
+            await _appearance.OfferSuggestedPresetAsync();
+        }
 
         /// <summary>The title bar's own data. Kept apart so this view model stays about the window.</summary>
         public TitleBarViewModel TitleBar { get; }

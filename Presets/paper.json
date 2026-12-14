@@ -1,0 +1,83 @@
+{
+  "format": 1,
+  "id": "paper",
+  "name": "Paper",
+  "author": "Aquila",
+  "description": "For light themes. White panels and dark lettering, with Ember's warm colour for what a reading is doing, deepened so it holds on a pale window.",
+  "ramps": {
+    "primary": {
+      "normal": "#D97706",
+      "elevated": "#EA580C",
+      "alert": "#DC2626",
+      "critical": "#991B1B"
+    },
+    "secondary": {
+      "normal": "#8C7B6B",
+      "elevated": "#EA580C",
+      "alert": "#DC2626",
+      "critical": "#991B1B"
+    },
+    "tertiary": {
+      "normal": "#A66F3F",
+      "elevated": "#F59E0B",
+      "alert": "#DC2626",
+      "critical": "#991B1B"
+    },
+    "quaternary": {
+      "normal": "#5E7C8A",
+      "elevated": "#EA580C",
+      "alert": "#DC2626",
+      "critical": "#991B1B"
+    }
+  },
+  "background": {
+    "color": "#FFFFFF",
+    "opacity": 0.85
+  },
+  "border": {
+    "color": "#000000",
+    "opacity": 0.08,
+    "thickness": 1,
+    "cornerRadius": 8,
+    "padding": 10
+  },
+  "gauge": {
+    "thickness": 14,
+    "corner": 0,
+    "sweep": "Dial",
+    "track": {
+      "color": "#000000",
+      "opacity": 0.08
+    }
+  },
+  "line": {
+    "thickness": 1.5,
+    "fill": "Gradient",
+    "fillOpacity": 0.25,
+    "smoothness": 0.5,
+    "pointSize": 0
+  },
+  "bar": {
+    "thickness": 6,
+    "corner": 3,
+    "block": 0,
+    "blockGap": 2,
+    "fill": "Solid"
+  },
+  "number": {
+    "unitSize": 13,
+    "unitOpacity": 0.6
+  },
+  "title": {
+    "color": "#000000",
+    "size": 11,
+    "opacity": 0.6,
+    "align": "Left",
+    "gap": 12
+  },
+  "value": {
+    "color": "#1A1A1A",
+    "size": 18,
+    "align": "Center"
+  }
+}

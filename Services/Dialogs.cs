@@ -73,6 +73,30 @@ public static class Dialogs
     }
 
     /// <summary>
+    /// Asks a question whose answers are two actions and a way out, and returns the kit's Primary for the first,
+    /// Secondary for the second and None for the way out — Escape and the title bar's close included. Three buttons
+    /// share the box's width, so their words must be short: a long one is cut off mid-word.
+    /// </summary>
+    public static async Task<Wpf.Ui.Controls.MessageBoxResult> Choose(string title, string message, string first,
+        string second, string none, Window? owner = null)
+    {
+        Splash.Close(); // the loader is kept on top, and nothing is asked under it
+        owner ??= Active();
+        var box = new Wpf.Ui.Controls.MessageBox
+        {
+            Title = title,
+            Content = message,
+            PrimaryButtonText = first,
+            SecondaryButtonText = second,
+            CloseButtonText = none,
+            Owner = owner,
+            Topmost = owner is null,
+        };
+
+        return await box.ShowDialogAsync();
+    }
+
+    /// <summary>
     /// The window a dialog should sit over: whichever is active, or the main one, or none.
     ///
     /// None is a real answer and not a failure. Aquila spends most of its life in the tray with no window

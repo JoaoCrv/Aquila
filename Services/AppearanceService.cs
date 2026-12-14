@@ -228,6 +228,46 @@ public sealed class AppearanceService(
         Apply();
     }
 
+    /// <summary>
+    /// Offers the preset the window's look was made to go with (<see cref="ThemeCatalog.SuggestedPreset"/>) — the
+    /// single link between the two axes, and it runs only in this direction. Asked after the user changes the theme or
+    /// its side, never when Windows switches by itself: a question every evening would be learnt as noise.
+    ///
+    /// Never imposed. A theme dresses the application and a preset dresses the data, and someone may perfectly well
+    /// want widgets matching a wallpaper over our own shell; taking that away because they changed theme would be
+    /// answering a question they did not ask.
+    ///
+    /// Silent when the preset is not installed, and silent when it is already in use. A dialog that appears to tell
+    /// you nothing changed is a dialog people learn to dismiss unread.
+    /// </summary>
+    public async Task OfferSuggestedPresetAsync()
+    {
+        var style = settings.Current.ThemeStyle;
+        if (themes.SuggestedPreset(style, IsDark) is not { Length: > 0 } id || !presets.Has(id)) return;
+        if (string.Equals(settings.Current.DashboardPresetId, id, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(settings.Current.DefaultPresetId, id, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var look = themes.For(style)?.Name ?? $"Windows Fluent {(IsDark ? "dark" : "light")}";
+        var preset = presets.For(id);
+        var answer = await Dialogs.Choose($"{look} suggests the {preset.Name} preset",
+            $"{preset.Name} was made for {look}. It can dress the Home, and be what new widgets and pages wear.\n\n"
+            + "Widgets that already wear a preset keep it — the starter page's included — unless you use it everywhere.",
+            first: "Use it", second: "Use it everywhere", none: "Not now");
+        if (answer == Wpf.Ui.Controls.MessageBoxResult.None) return;
+
+        settings.Current.DashboardPresetId = id;
+        settings.Current.DefaultPresetId = id;
+        settings.Save();
+
+        // Every widget, including the ones chosen by hand — only on the answer that says so.
+        if (answer == Wpf.Ui.Controls.MessageBoxResult.Secondary
+            && App.Services.GetService(typeof(DesktopWidgetService)) is DesktopWidgetService widgets)
+            widgets.WearEverywhere(id);
+
+        ApplyProfile();
+    }
+
     /// <summary>Re-publishes the surface preset without touching the theme — for when only the preset
     /// changed.</summary>
     public void ApplyProfile()
