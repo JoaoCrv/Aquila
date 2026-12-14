@@ -568,6 +568,9 @@ public partial class WidgetsViewModel : ObservableObject
     {
         if (!IsEditingOnDesktop) return;
 
+        // First, so that a number typed in the panel counts — as a change to ask about, and as one to save.
+        _widgets.TakeTyped();
+
         // Asked only when there is something to lose. A confirmation that appears when nothing changed
         // teaches the user to dismiss it without reading, which is when it stops protecting anything.
         //

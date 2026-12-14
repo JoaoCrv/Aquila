@@ -181,7 +181,7 @@
                                 <ui:NumberBox Width="124" MaxDecimalPlaces="0" SmallChange="1" LargeChange="5"
                                               ClearButtonEnabled="False"
                                               Minimum="0" Maximum="{Binding ElevatedMax}"
-                                              Value="{Binding Elevated, Mode=TwoWay}" />
+                                              Value="{Binding Elevated, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             </StackPanel>
 
                             <StackPanel Margin="0,0,10,0">
@@ -189,7 +189,7 @@
                                 <ui:NumberBox Width="124" MaxDecimalPlaces="0" SmallChange="1" LargeChange="5"
                                               ClearButtonEnabled="False"
                                               Minimum="{Binding AlertMin}" Maximum="{Binding AlertMax}"
-                                              Value="{Binding Alert, Mode=TwoWay}" />
+                                              Value="{Binding Alert, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             </StackPanel>
 
                             <StackPanel Margin="0,0,10,0">
@@ -197,7 +197,7 @@
                                 <ui:NumberBox Width="124" MaxDecimalPlaces="0" SmallChange="1" LargeChange="5"
                                               ClearButtonEnabled="False"
                                               Minimum="{Binding CriticalMin}"
-                                              Value="{Binding Critical, Mode=TwoWay}" />
+                                              Value="{Binding Critical, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             </StackPanel>
 
                             <ui:Button VerticalAlignment="Bottom" Content="Reset"

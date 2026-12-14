@@ -2324,6 +2324,10 @@ public sealed class DesktopWidgetService
         .. ViewModels.Windows.SensorOption.ListsOf(_aquila.State),
     ];
 
+    /// <summary>A number typed in the panel and not yet entered, handed on before the session ends — see
+    /// <see cref="Views.Windows.WidgetEditorPanel.TakeTyped"/>.</summary>
+    public void TakeTyped() => _panel?.TakeTyped();
+
     /// <summary>Opens the edit bar's Add widget menu — from the Widgets page's button, which used to make an empty
     /// widget and leave the user to find out what it should read.</summary>
     public void OpenAddMenu()

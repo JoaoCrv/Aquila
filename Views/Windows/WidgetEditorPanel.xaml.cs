@@ -100,6 +100,17 @@ public partial class WidgetEditorPanel : Wpf.Ui.Controls.FluentWindow
         if (tile is FrameworkElement { DataContext: KindChoice choice }) ViewModel.FocusedKind = choice.Kind;
     }
 
+    /// <summary>
+    /// Hands on a number typed and not yet entered. The kit's NumberBox takes what was typed only on Enter or when it
+    /// loses focus, and Save is a click in another window, which gives it neither: a Block of 5 typed and saved was
+    /// written as 0. Taking the focus out of the panel is the "elsewhere" it waits for.
+    /// </summary>
+    public void TakeTyped()
+    {
+        FocusManager.SetFocusedElement(this, null);
+        if (IsKeyboardFocusWithin) Keyboard.ClearFocus();
+    }
+
     /// <summary>Points the panel at a definition, or at nothing — the latter only as it is hidden, since the panel
     /// is shown for a selection alone. Called every time the selection changes, which is why the view model reloads
     /// in place rather than being replaced: the Changed subscription the host set up has to survive.</summary>
