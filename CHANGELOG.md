@@ -2,6 +2,41 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="2.8.0"></a>
+## [2.8.0](https://www.github.com/JoaoCrv/Aquila/releases/tag/v2.8.0) (2026-12-15)
+
+### Features
+
+* **backdrop:** a picture over the background, from an assets folder ([de5fddb](https://www.github.com/JoaoCrv/Aquila/commit/de5fddb7757a3cd51edc4fe477ee9e8ad8094b24))
+* **folders:** a click on a widget in a folder chooses the whole folder ([7c85121](https://www.github.com/JoaoCrv/Aquila/commit/7c85121e8de790e383e8029f3918e478ab714c78))
+* **home:** Customize copies the summary into a window, in edit mode ([7ea24f3](https://www.github.com/JoaoCrv/Aquila/commit/7ea24f375faf683832d5c621277a33c60a3d2178))
+* **home:** the summary drawn by the starter page's widgets ([dd90104](https://www.github.com/JoaoCrv/Aquila/commit/dd90104b404e89f19766c7592231ad57cbbc4d1e))
+* **order:** numbered names in the order a person counts them ([e473830](https://www.github.com/JoaoCrv/Aquila/commit/e47383011b200feafeb6264ed267f71d5236e913))
+* **pages:** an empty page offers the starter page in a large, centred box ([fa92813](https://www.github.com/JoaoCrv/Aquila/commit/fa92813097a095939d54f6267336be8d7d622737))
+* **pages:** frameless page windows replace dashboard mode ([a717867](https://www.github.com/JoaoCrv/Aquila/commit/a7178670bbfcd1bbd2c6f13c04c06c0dd6932ef7))
+* **pages:** the starter page laid out as the dashboard's deck ([c6cb452](https://www.github.com/JoaoCrv/Aquila/commit/c6cb45223df1b7a2dd87cee7d030f52eb6e85efb))
+* **pages:** the starter page, the dashboard's cards made of widgets ([c397f91](https://www.github.com/JoaoCrv/Aquila/commit/c397f9192281aaf1988612ff5bf10c48a06920f2))
+* **pages:** windows of pages, beside the desktop of each screen ([64c020a](https://www.github.com/JoaoCrv/Aquila/commit/64c020a29ac8ec391b7e2a434e978793293a4146))
+* **presets:** Paper, for light themes, offered by Fluent light ([a655abc](https://www.github.com/JoaoCrv/Aquila/commit/a655abc3065d8a56755ccba3a480c9d0d390517a))
+* **readings:** sets of readings, all the cores or all the drives as one ([4443eee](https://www.github.com/JoaoCrv/Aquila/commit/4443eee642d511f7b2ea35ab16db5a623fb5bbcc))
+* **widgets:** delete a page from its thumbnail's corner ([d944931](https://www.github.com/JoaoCrv/Aquila/commit/d9449313447de7899cbfca93aa873cc5756b4e10))
+* **widgets:** Rename in the page's menu ([8e0958e](https://www.github.com/JoaoCrv/Aquila/commit/8e0958e3db23d1272f03d40de3e964b0a1361c5f))
+* **widgets:** the chosen page sits in a well under its thumbnail ([acb27c9](https://www.github.com/JoaoCrv/Aquila/commit/acb27c97ff094e8cd75e942b5a9a9cafdaf129e8))
+* **widgets:** the chosen page's well, tidied ([4c5f0eb](https://www.github.com/JoaoCrv/Aquila/commit/4c5f0eb6cce53e557b0971cd1e831a750b86f9be))
+* **widgets:** the Widgets page takes back its name ([b999a5e](https://www.github.com/JoaoCrv/Aquila/commit/b999a5ed5771502b8ffca9f93c566713c6b1c48f))
+
+### Bug Fixes
+
+* **editor:** number boxes hand their value on at once ([b4a303c](https://www.github.com/JoaoCrv/Aquila/commit/b4a303ca0a57b5c5c616491d92b93dfa994691bb))
+* **pages:** dashboard mode's migration seeds no desktop widgets ([ab207ff](https://www.github.com/JoaoCrv/Aquila/commit/ab207fffa743663260392762c0c1dec665d467a9))
+* **pages:** Discard takes the windows the session made ([b7e6fcd](https://www.github.com/JoaoCrv/Aquila/commit/b7e6fcd53b2fc79097ac27e8aaecf5706615e195))
+* **pages:** page windows brought up, let go of and titled as they stand ([b0aa070](https://www.github.com/JoaoCrv/Aquila/commit/b0aa070f73b2f3a6fb435aa5d9bc5baaf6e3867f))
+* **pages:** the starter page leaves out the iGPU's SoC clock and power ([f64b24e](https://www.github.com/JoaoCrv/Aquila/commit/f64b24e7c8aa3f1de374e121db9a96f9e2f93adf))
+* **pages:** widgets placed in windows where they can be seen ([1e307c1](https://www.github.com/JoaoCrv/Aquila/commit/1e307c18cf4882063159ecfe5734f083c244534a))
+* **updates:** log failed update checks and downloads ([e28fe32](https://www.github.com/JoaoCrv/Aquila/commit/e28fe3248368b1b7172b7bf4da599ed786d28bd7))
+* **updates:** no warning when the build is not installed ([71c8107](https://www.github.com/JoaoCrv/Aquila/commit/71c810748ac278226bc8cd333f7873095512a160))
+* **widgets:** a picture drawn only by a Backdrop, never named as a device ([678f694](https://www.github.com/JoaoCrv/Aquila/commit/678f694064108f15a9d9965971b2f3c103145516))
+
 <a name="2.7.0"></a>
 ## [2.7.0](https://www.github.com/JoaoCrv/Aquila/releases/tag/v2.7.0) (2026-11-30)
 
