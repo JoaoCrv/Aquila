@@ -36,6 +36,13 @@ Grab the latest release from the [**Releases page**](https://github.com/JoaoCrv/
 - **`Aquila-win-Setup.exe`** — installer with automatic updates (recommended)
 - **`Aquila-win-Portable.zip`** — portable build, no installation required
 
+Or install it with [winget](https://learn.microsoft.com/windows/package-manager/winget/), which also brings the
+.NET Desktop Runtime and the PawnIO driver Aquila reads the motherboard through:
+
+```powershell
+winget install JoaoCrv.Aquila
+```
+
 Once installed, Aquila checks for updates silently on startup and notifies you before downloading anything —
 click the notification and it opens straight on **Install update**.
 
@@ -81,10 +88,10 @@ in [SECURITY.md](SECURITY.md#verifying-a-download).
 ### Desktop widgets
 
 Edit mode: the widgets stay on the real desktop, the one selected wears its handles, and the editor stands beside
-them; nothing is saved until you press Save. Here, a chart with its legend and scale, bars, a dial, a clock with
-rings and the busiest applications — and the preview, which shows every widget in a state of your choosing.
+them; nothing is saved until you press Save. The bar at the top turns between the screen's pages, adds widgets and
+lists them — here with the GPU folder open: a backdrop and the five widgets drawn on it, a card of your own.
 
-<img src="Assets/Screenshots/desktop-widgets-editor.png" alt="Desktop widgets in edit mode: a selected chart with a legend and handles, bars, a dial, a ringed clock and a list of the busiest applications, the edit bar at the top with the preview menu open, and the editor panel docked on the left" />
+<img src="Assets/Screenshots/desktop-widgets-editor.png" alt="Desktop widgets in edit mode: a selected chart with a legend and handles, the busiest applications, bars of every CPU core, dials, numbers, a ringed clock and a GPU card made of a backdrop and five widgets; the edit bar at the top with three pages and the Widgets menu open on the GPU folder, and the editor panel docked on the left" />
 
 ### Themes
 
