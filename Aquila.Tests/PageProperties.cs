@@ -76,6 +76,20 @@ public sealed class PageProperties
         Assert.Equal((WidgetPage.DefaultName, "", 0, false), (page.Name, page.Surface, page.Order, page.Pinned));
     }
 
+    /// <summary>A page names its format first; a file from before formats is 1, and a newer one says so when read —
+    /// and is written back as this build's, since what it writes is what it understood.</summary>
+    [Fact]
+    public void A_page_says_its_format_first()
+    {
+        Assert.Equal(1, DesktopLayoutService.ParsePage("""{ "Widgets": [] }""").Format);
+        var newer = DesktopLayoutService.ParsePage("""{ "Format": 7, "Widgets": [] }""");
+        Assert.Equal(7, newer.Format);
+        Assert.Empty(newer.Extra);
+
+        var text = DesktopLayoutService.WritePage(newer).Replace("\r\n", "\n");
+        Assert.StartsWith($"{{\n  \"Format\": {WidgetPage.CurrentFormat},", text);
+    }
+
     /// <summary>A file that is not a page is refused — the caller leaves it as it is and loads the others.</summary>
     [Theory]
     [InlineData("""[ { "Kind": "Clock" } ]""")]

@@ -13,6 +13,13 @@ public sealed class WidgetPage
     /// or another PC, and the name would then be wrong.</summary>
     public const string DefaultName = "Default page";
 
+    /// <summary>The page file's format (docs/partilha-paginas): raised when a field is renamed, moved or changes
+    /// meaning — not when one is added — as a preset's is. Written first in every file since 2.9; a file without it is
+    /// 1, for ever, which is why the default is the literal and not <see cref="CurrentFormat"/>.</summary>
+    public const int CurrentFormat = 1;
+
+    public int Format { get; set; } = 1;
+
     /// <summary>The file's name, without its folder. It is the page's identity: what settings.json will remember
     /// as a screen's active page. Renaming the page does not rename the file. Not in the file itself.</summary>
     public string File { get; set; } = string.Empty;

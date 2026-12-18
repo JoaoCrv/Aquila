@@ -170,6 +170,7 @@ public sealed class DesktopLayoutService(ILogger<DesktopLayoutService> logger)
         {
             switch (field.Name)
             {
+                case nameof(WidgetPage.Format):  page.Format = field.Value.GetInt32(); break;
                 case nameof(WidgetPage.Name):    page.Name = field.Value.GetString() ?? page.Name; break;
                 case nameof(WidgetPage.Surface): page.Surface = field.Value.GetString() ?? string.Empty; break;
                 case nameof(WidgetPage.Order):   page.Order = field.Value.GetInt32(); break;
@@ -197,6 +198,8 @@ public sealed class DesktopLayoutService(ILogger<DesktopLayoutService> logger)
         using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
         {
             writer.WriteStartObject();
+            // The format this build writes, whatever the file said: what follows is what this build understood.
+            writer.WriteNumber(nameof(WidgetPage.Format), WidgetPage.CurrentFormat);
             writer.WriteString(nameof(WidgetPage.Name), page.Name);
             writer.WriteString(nameof(WidgetPage.Surface), page.Surface);
             writer.WriteNumber(nameof(WidgetPage.Order), page.Order);
