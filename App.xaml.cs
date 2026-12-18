@@ -61,6 +61,7 @@ namespace Aquila
                 // Appearance: the preset owns the data colours, the theme owns the window's, and
                 // AppearanceService drives both so there is one order of application rather than two.
                 services.AddSingleton<PresetService>();
+                services.AddSingleton<PackService>();
                 services.AddSingleton<ThemeCatalog>();
                 services.AddSingleton<AppearanceService>();
                 services.AddSingleton<NoticeService>();

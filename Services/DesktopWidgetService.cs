@@ -27,6 +27,7 @@ public sealed class DesktopWidgetService
     private readonly DesktopLayoutService _layout;
     private readonly NoticeService _notices;
     private readonly PresetService _presets;
+    private readonly PackService _packs;
     private readonly SettingsService _settings;
 
     /// <summary>Every widget of every page, in one list — what everything here works on. Each names its page
@@ -94,8 +95,10 @@ public sealed class DesktopWidgetService
     private readonly HashSet<DesktopWidgetDefinition> _dressed = [];
 
     public DesktopWidgetService(AquilaService aquila, DesktopSurfaceService surfaces,
-        DesktopLayoutService layout, PresetService presets, NoticeService notices, SettingsService settings)
+        DesktopLayoutService layout, PresetService presets, NoticeService notices, SettingsService settings,
+        PackService packs)
     {
+        _packs = packs;
         _aquila = aquila;
         _surfaces = surfaces;
         _layout = layout;
@@ -462,6 +465,13 @@ public sealed class DesktopWidgetService
     }
 
     /// <summary>A copy of a page and its widgets, right after it, returned by its file — the bar then shows it.</summary>
+    /// <summary>A page and its widgets, to be shared — the live objects; a pack copies what it writes.</summary>
+    public (WidgetPage Page, IReadOnlyList<DesktopWidgetDefinition> Widgets)? PageToShare(string file)
+    {
+        var page = _pages.Find(p => p.File == file);
+        return page is null || _widgets is null ? null : (page, [.. _widgets.Where(w => w.Page == file)]);
+    }
+
     public string? DuplicatePage(string file)
     {
         var page = _pages.Find(p => p.File == file);
@@ -1577,7 +1587,7 @@ public sealed class DesktopWidgetService
 
         Loaded();
 
-        _panel = new Views.Windows.WidgetEditorPanel(_aquila.State, _presets);
+        _panel = new Views.Windows.WidgetEditorPanel(_aquila.State, _presets, _packs);
         _panel.ViewModel.Changed += OnPanelEdited;
         _panel.ViewModel.PresetRemoved += DropPreset;
         _panel.ViewModel.PropertyChanged += OnPanelPropertyChanged;

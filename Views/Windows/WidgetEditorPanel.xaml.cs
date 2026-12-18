@@ -39,10 +39,10 @@ public partial class WidgetEditorPanel : Wpf.Ui.Controls.FluentWindow
 
     public WidgetEditorViewModel ViewModel { get; }
 
-    public WidgetEditorPanel(AquilaState state, Aquila.Services.PresetService presets)
+    public WidgetEditorPanel(AquilaState state, Aquila.Services.PresetService presets, Aquila.Services.PackService packs)
     {
         _state = state;
-        ViewModel = new WidgetEditorViewModel(presets);
+        ViewModel = new WidgetEditorViewModel(presets, packs);
 
         InitializeComponent();
         DataContext = this;
@@ -355,11 +355,8 @@ public partial class WidgetEditorPanel : Wpf.Ui.Controls.FluentWindow
     private const string PresetFilter = "Aquila preset (*.json)|*.json|All files (*.*)|*.*";
 
     /// <summary>
-    /// Writes a preset to a file: a row's, from its own menu, or the one on screen, from the preset view's.
-    ///
-    /// Offered under its id rather than its name, because that is what the file is called in the presets
-    /// folder — so a preset exported and then dropped back into that folder lands where it would have been
-    /// anyway, instead of arriving as a second copy under a different stem.
+    /// Writes a preset to a pack: a row's, from its own menu, or the one on screen, from the preset view's.
+    /// A pack, as pages and cards are, so a preset that one day carries pictures carries them in the same file.
     /// </summary>
     private async void OnExportPreset(object sender, RoutedEventArgs e)
     {
@@ -369,9 +366,9 @@ public partial class WidgetEditorPanel : Wpf.Ui.Controls.FluentWindow
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Title = "Export preset",
-            Filter = PresetFilter,
-            FileName = WidgetEditorViewModel.ExportFileName(preset),
-            DefaultExt = ".json",
+            Filter = Aquila.Services.PackService.Filter,
+            FileName = Aquila.Services.PackService.FileNameFor(preset.Name),
+            DefaultExt = ".zip",
             AddExtension = true,
         };
 

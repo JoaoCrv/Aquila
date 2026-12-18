@@ -306,7 +306,7 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
         var text = new System.Text.StringBuilder();
         foreach (var preset in _presets)
         {
-            var json = JsonSerializer.Serialize(preset, _write);
+            var json = Text(preset);
             var copy = JsonSerializer.Deserialize<Preset>(json, _read) ?? Fallback;
             copy.IsBuiltIn = preset.IsBuiltIn;
             copies.Add(copy);
@@ -465,7 +465,7 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
         try
         {
             Directory.CreateDirectory(AquilaPaths.Presets);
-            File.WriteAllText(PathFor(preset.Id), JsonSerializer.Serialize(preset, _write));
+            File.WriteAllText(PathFor(preset.Id), Text(preset));
         }
         catch (Exception ex)
         {
@@ -512,16 +512,12 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
     }
 
     /// <summary>
-    /// Writes a preset to a file of the user's choosing.
-    ///
-    /// The LIVE object, so a preset edited this session exports what is on screen rather than what is on
-    /// disk — you export what you are looking at, which is the only reading of Export that is not a trap.
+    /// A preset as its file says it — what a pack carries (<see cref="PackService"/>), which is where Export went.
     ///
     /// IsBuiltIn is [JsonIgnore] and does not travel. An exported built-in therefore arrives elsewhere as
     /// an ordinary preset, which is exactly what it is there: nothing on that machine is protecting it.
     /// </summary>
-    public void Export(Preset preset, string path) =>
-        File.WriteAllText(path, JsonSerializer.Serialize(preset, _write));
+    public static string Text(Preset preset) => JsonSerializer.Serialize(preset, _write);
 
     /// <summary>
     /// Reads a preset from a file and adds it to the session. Null when the file is not one.
@@ -596,7 +592,7 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
     /// losing whatever was added last.</summary>
     public static Preset Clone(Preset source)
     {
-        var copy = JsonSerializer.Deserialize<Preset>(JsonSerializer.Serialize(source, _write), _read);
+        var copy = JsonSerializer.Deserialize<Preset>(Text(source), _read);
         if (copy is null) return Fallback;
 
         // [JsonIgnore], so it does not survive the round trip — and a copy that had forgotten it came from

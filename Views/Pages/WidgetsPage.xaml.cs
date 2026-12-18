@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
+using Aquila.Services;
 using Aquila.ViewModels.Pages;
 using Wpf.Ui.Abstractions.Controls;
 
@@ -74,9 +75,35 @@ namespace Aquila.Views.Pages
                 menu.Items.Add(move);
             }
 
+            Add(menu, "Export…", true, () => Export("Export page", ViewModel.Chosen?.Name ?? "", ViewModel.ExportPage));
+
             menu.Items.Add(new Separator());
             Add(menu, "Delete", true, () => ViewModel.DeletePageCommand.Execute(null));
             menu.IsOpen = true;
+        }
+
+        /// <summary>A folder's own button: the folder as a card.</summary>
+        private void ExportFolder_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement { DataContext: FolderGroup folder })
+                Export("Export card", folder.Name, path => ViewModel.ExportFolder(folder, path));
+        }
+
+        /// <summary>Asks where a pack goes and writes it there. A failure says why: the file system's reasons — a
+        /// folder that vanished, a file held open — are the only ones left, and "export failed" alone says nothing.
+        /// </summary>
+        private async void Export(string title, string name, System.Action<string> write)
+        {
+            var owner = Window.GetWindow(this);
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = title, Filter = PackService.Filter, FileName = PackService.FileNameFor(name),
+                DefaultExt = ".zip", AddExtension = true,
+            };
+            if (dialog.ShowDialog(owner) != true) return;
+
+            try { write(dialog.FileName); }
+            catch (System.Exception ex) { await Dialogs.Tell(title, $"The pack could not be written. {ex.Message}", owner); }
         }
 
         /// <summary>The menu's Rename: the title becomes the field it is, its name selected to type over. Once the menu

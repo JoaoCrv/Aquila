@@ -60,6 +60,7 @@ public partial class WidgetsViewModel : ObservableObject
     private readonly DesktopSurface.DesktopSurfaceService _surface;
     private readonly DesktopWidgetService _widgets;
     private readonly MainWindowService _mainWindow;
+    private readonly PackService _packs;
     private bool _initialized;
 
     /// <summary>What the page is about: a screen, by its key, and one of its pages, by its file.</summary>
@@ -80,8 +81,10 @@ public partial class WidgetsViewModel : ObservableObject
     private string? _namedPage;
 
     public WidgetsViewModel(SettingsService settings,
-        DesktopSurface.DesktopSurfaceService surface, DesktopWidgetService widgets, MainWindowService mainWindow)
+        DesktopSurface.DesktopSurfaceService surface, DesktopWidgetService widgets, MainWindowService mainWindow,
+        PackService packs)
     {
+        _packs = packs;
         _settings = settings;
         _surface = surface;
         _widgets = widgets;
@@ -122,6 +125,18 @@ public partial class WidgetsViewModel : ObservableObject
     [ObservableProperty] private bool _canRotate;
     [ObservableProperty] private bool _showsOnePageHint;
     [ObservableProperty] private string _pageName = string.Empty;
+
+    /// <summary>The chosen page as a pack (docs/partilha-paginas): its widgets, the presets they wear and their
+    /// pictures. Throws what the file system throws — the page's Export says it.</summary>
+    public void ExportPage(string path)
+    {
+        if (_chosenPage is not null && _widgets.PageToShare(_chosenPage) is var (page, widgets))
+            _packs.ExportPage(page, widgets, path);
+    }
+
+    /// <summary>One folder of the chosen page as a card.</summary>
+    public void ExportFolder(FolderGroup folder, string path) =>
+        _packs.ExportCard(folder.Name, folder.Widgets.Select(line => line.Summary.Definition), path);
     [ObservableProperty] private bool _rotate;
     [ObservableProperty] private IReadOnlyList<TurnInterval> _intervals = [];
     [ObservableProperty] private TurnInterval? _interval;

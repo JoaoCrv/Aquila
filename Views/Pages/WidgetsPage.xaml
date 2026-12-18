@@ -405,18 +405,25 @@
                         <ItemsControl.Resources>
                             <DataTemplate DataType="{x:Type vm:FolderGroup}">
                                 <StackPanel>
-                                    <ToggleButton x:Name="Toggle" Style="{StaticResource FolderToggle}" Margin="-2,6,0,4"
-                                                  IsChecked="{Binding IsOpen}" AutomationProperties.Name="{Binding Name}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="Folder24" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding Count}" Opacity="0.6" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                            <!-- A shut folder still says when something in it cannot draw. -->
-                                            <ui:SymbolIcon Symbol="Warning24" FontSize="16" Margin="8,0,0,0" VerticalAlignment="Center"
-                                                           Foreground="{DynamicResource Aquila.Chrome.Caution}"
-                                                           Visibility="{Binding HasProblem, Converter={StaticResource BoolToVisibility}}"/>
-                                        </StackPanel>
-                                    </ToggleButton>
+                                    <DockPanel>
+                                        <!-- The folder as a card, to share (docs/partilha-paginas). -->
+                                        <ui:Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="8,6,0,4"
+                                                   VerticalAlignment="Center" Icon="{ui:SymbolIcon ArrowExportUp24}"
+                                                   ToolTip="Export as a card" AutomationProperties.Name="Export as a card"
+                                                   Click="ExportFolder_Click"/>
+                                        <ToggleButton x:Name="Toggle" Style="{StaticResource FolderToggle}" Margin="-2,6,0,4"
+                                                      IsChecked="{Binding IsOpen}" AutomationProperties.Name="{Binding Name}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <ui:SymbolIcon Symbol="Folder24" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding Count}" Opacity="0.6" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                <!-- A shut folder still says when something in it cannot draw. -->
+                                                <ui:SymbolIcon Symbol="Warning24" FontSize="16" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource Aquila.Chrome.Caution}"
+                                                               Visibility="{Binding HasProblem, Converter={StaticResource BoolToVisibility}}"/>
+                                            </StackPanel>
+                                        </ToggleButton>
+                                    </DockPanel>
                                     <ItemsControl ItemsSource="{Binding Widgets}" Margin="28,0,0,0"
                                                   Visibility="{Binding IsChecked, ElementName=Toggle, Converter={StaticResource BoolToVisibility}}"/>
                                 </StackPanel>

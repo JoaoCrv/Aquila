@@ -151,7 +151,7 @@ public sealed class PresetImportProperties : IDisposable
         Assert.NotNull(led);
 
         var path = Path.Combine(_folder, "led-out.json");
-        NewService().Export(led!, path);
+        File.WriteAllText(path, PresetService.Text(led!));
         var again = NewService().Import(path);
 
         Assert.NotNull(again);

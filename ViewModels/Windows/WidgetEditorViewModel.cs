@@ -243,7 +243,7 @@ public record SensorOption(string Component, string Name, string Identifier, Sen
 /// its own and shared with every widget wearing it — so a colour picker here would be editing something
 /// that does not belong to this widget.
 /// </summary>
-public partial class WidgetEditorViewModel(PresetService presets) : ObservableObject
+public partial class WidgetEditorViewModel(PresetService presets, PackService packs) : ObservableObject
 {
     /// <summary>Straight from the catalog, so a widget added there appears here with no second edit —
     /// this list used to be a copy, and a copy is a list that goes out of date. Only the kinds a widget can be
@@ -522,12 +522,8 @@ public partial class WidgetEditorViewModel(PresetService presets) : ObservableOb
         SelectedPreset = copy;
     }
 
-    /// <summary>A file name to offer when exporting: the id, which is what the file would be called in
-    /// the presets folder.</summary>
-    public static string ExportFileName(Preset preset) => $"{preset.Id}.json";
-
     /// <summary>Writes a preset to a file, drafts and all — the one on screen, or any row of the list.</summary>
-    public void Export(Preset preset, string path) => presets.Export(preset, path);
+    public void Export(Preset preset, string path) => packs.ExportPreset(preset, path);
 
     /// <summary>
     /// Every preset, as the Preset tab lists them: a row each, chosen by a click, which is wearing it. Read from the
