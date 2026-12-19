@@ -22,7 +22,7 @@ namespace Aquila.Helpers
                     HardwareType.GpuIntel => SymbolRegular.DrawImage24,
                     HardwareType.Memory => SymbolRegular.Ram20,
                     HardwareType.Motherboard => SymbolRegular.Grid28,
-                    HardwareType.Storage => SymbolRegular.HardDrive24,
+                    HardwareType.Storage => SymbolRegular.Storage24,
                     HardwareType.Network => SymbolRegular.NetworkCheck24,
                     HardwareType.Battery => SymbolRegular.Battery924,
                     HardwareType.Cooler => SymbolRegular.WeatherSnowflake24,
