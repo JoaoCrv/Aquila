@@ -585,10 +585,15 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     /// </summary>
     public bool Import(string path, out bool newer)
     {
-        if (presets.Import(path, out newer) is not { } imported) return false;
+        newer = false;
+        if (packs.Read(path) is not { } pack) return false;
+
+        var (arrived, _, later) = packs.ImportPresets(pack);
+        newer = later || pack.Newer;
+        if (arrived.Count == 0) return false;
 
         OnPropertyChanged(nameof(Presets));
-        SelectedPreset = imported;
+        SelectedPreset = arrived[0];
         return true;
     }
 

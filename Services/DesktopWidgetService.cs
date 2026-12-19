@@ -465,6 +465,69 @@ public sealed class DesktopWidgetService
     }
 
     /// <summary>A copy of a page and its widgets, right after it, returned by its file — the bar then shows it.</summary>
+    /// <summary>Inside an edit session: what an import brings belongs to it, and Discard takes it away again.</summary>
+    public bool IsEditing => _snapshot is not null;
+
+    /// <summary>
+    /// Pages that arrived in a pack (<see cref="PackService.Import"/>), after the screen's or window's last: each under
+    /// a name no page there has ("Gaming 2"), shrunk alike until it fits the room — a page made on a larger screen —
+    /// and keeping what this build could not read of it. Returns the first one's file.
+    /// </summary>
+    public string? AddPages(IReadOnlyList<WidgetPage> arriving, string screenKey)
+    {
+        var widgets = Loaded();
+        var room = RoomOf(screenKey);
+        string? first = null;
+        foreach (var arrived in arriving)
+        {
+            var own = PagesOn(screenKey);
+            var name = own.Exists(p => p.Name == arrived.Name)
+                ? EditMode.Folders.CopyName(arrived.Name, own.Select(p => p.Name)) : arrived.Name;
+            var page = NewPage(name, WidgetSurface.Of(screenKey), own.Count == 0 ? 0 : own[^1].Order + 1);
+            (page.Pinned, page.Unread, page.Extra) = (arrived.Pinned, arrived.Unread, arrived.Extra);
+            _pages.Add(page);
+
+            PackService.Fit(arrived.Widgets, room);
+            foreach (var widget in arrived.Widgets) (widget.Page, widget.Surface) = (page.File, page.Surface);
+            widgets.AddRange(arrived.Widgets);
+            first ??= page.File;
+        }
+        SaveUnlessEditing();
+        Step();
+        Populate();   // a screen that showed nothing shows it now
+        return first;
+    }
+
+    /// <summary>A card that arrived in a pack, onto a page: shrunk alike if it does not fit the room, at the first spot
+    /// clear of the page's widgets, as a folder of its name — numbered on when the page has one ("CPU 2").</summary>
+    public void AddCard(WidgetPage card, string file)
+    {
+        var widgets = Loaded();
+        if (_pages.Find(p => p.File == file) is not { } page || card.Widgets.Count == 0) return;
+
+        var room = RoomOf(WidgetSurface.KeyOf(page.Surface) ?? string.Empty);
+        PackService.Fit(card.Widgets, room);
+        var size = new Size(card.Widgets.Max(w => w.X + w.Width), card.Widgets.Max(w => w.Y + w.Height));
+        var mine = widgets.Where(w => w.Page == file).ToList();
+        var spot = EditMode.FreeSpot.Find(new Rect(room), [.. mine.Select(w => new Rect(w.X, w.Y, w.Width, w.Height))], size);
+
+        var folders = mine.Select(w => w.Group).Where(g => g.Length > 0).ToList();
+        var group = folders.Contains(card.Name) ? EditMode.Folders.CopyName(card.Name, folders) : card.Name;
+        foreach (var widget in card.Widgets)
+            (widget.X, widget.Y, widget.Group, widget.Page, widget.Surface) =
+                (widget.X + spot.X, widget.Y + spot.Y, group, file, page.Surface);
+        widgets.AddRange(card.Widgets);
+        SaveUnlessEditing();
+        Step();
+        Populate();
+    }
+
+    /// <summary>The room a screen or window gives its widgets, in DIPs: a screen's size; a window sized to its widgets
+    /// grows to what it holds, so it has the working area's.</summary>
+    private Size RoomOf(string key) => PagesByScreen().FirstOrDefault(s => s.Key == key) is { } place
+        ? place.IsWindow && place.Fits ? SystemParameters.WorkArea.Size : place.Size
+        : new Size(1920, 1080);
+
     /// <summary>A page and its widgets, to be shared — the live objects; a pack copies what it writes.</summary>
     public (WidgetPage Page, IReadOnlyList<DesktopWidgetDefinition> Widgets)? PageToShare(string file)
     {

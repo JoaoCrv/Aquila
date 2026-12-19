@@ -56,11 +56,19 @@ public static class Pictures
                 StringComparison.OrdinalIgnoreCase))
             return name;
 
-        if (File.Exists(PathOf(name)) && File.ReadAllBytes(PathOf(name)).AsSpan().SequenceEqual(File.ReadAllBytes(full)))
+        return Bring(name, File.ReadAllBytes(full));
+    }
+
+    /// <summary>A picture's bytes into assets under its name, by the same rule — kept as it is when the file of that
+    /// name holds the same bytes, otherwise written under the first free name. How a pack's pictures arrive.</summary>
+    public static string Bring(string name, byte[] bytes)
+    {
+        Directory.CreateDirectory(AquilaPaths.Assets);
+        if (File.Exists(PathOf(name)) && File.ReadAllBytes(PathOf(name)).AsSpan().SequenceEqual(bytes))
             return name;
 
         name = FreeName(name, n => File.Exists(PathOf(n)));
-        File.Copy(full, PathOf(name));
+        File.WriteAllBytes(PathOf(name), bytes);
         return name;
     }
 

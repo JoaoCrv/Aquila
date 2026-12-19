@@ -137,6 +137,53 @@ public partial class WidgetsViewModel : ObservableObject
     /// <summary>One folder of the chosen page as a card.</summary>
     public void ExportFolder(FolderGroup folder, string path) =>
         _packs.ExportCard(folder.Name, folder.Widgets.Select(line => line.Summary.Definition), path);
+
+    /// <summary>A pack read from a file, checked, nothing written yet — or null when the file is not one.</summary>
+    public PackService.Pack? ReadPack(string path) => _packs.Read(path);
+
+    /// <summary>What a pack brings and where it goes, said before anything is written: the one moment the readings
+    /// this machine lacks, and a newer Aquila having made it, matter.</summary>
+    public string Describe(PackService.Pack pack)
+    {
+        static string Count(int n, string thing) => n == 1 ? $"1 {thing}" : $"{n} {thing}s";
+        static string Listed(List<string> parts) =>
+            parts.Count < 2 ? string.Concat(parts) : $"{string.Join(", ", parts[..^1])} and {parts[^1]}";
+
+        var parts = new List<string>();
+        if (pack.Pages.Count > 0) parts.Add(Count(pack.Pages.Count, "page"));
+        if (pack.Cards.Count > 0) parts.Add(Count(pack.Cards.Count, "card"));
+        if (pack.Presets.Count > 0) parts.Add(Count(pack.Presets.Count, "preset"));
+        if (pack.Pictures.Count > 0) parts.Add(Count(pack.Pictures.Count, "picture"));
+        var text = $"“{pack.Name}” brings {Listed(parts)}.";
+
+        var place = Screens.OfType<ScreenCard>().FirstOrDefault(s => s.Key == _chosenScreen)?.Label ?? "this screen";
+        if (pack.Pages.Count > 0) text += $" {(pack.Pages.Count == 1 ? "The page goes" : "The pages go")} to {place}.";
+        if (pack.Cards.Count > 0)
+            text += Chosen is { } page ? $" {(pack.Cards.Count == 1 ? "The card goes" : "The cards go")} onto “{page.Name}”."
+                : $" {(pack.Cards.Count == 1 ? "The card becomes a page" : "The cards become pages")} on {place}.";
+
+        var missing = _packs.Missing(pack);
+        if (missing > 0)
+            text += missing == 1 ? " One of its readings is not on this machine; its widget waits for it."
+                : $" {missing} of its readings are not on this machine; their widgets wait for them.";
+        if (pack.Newer) text += " It was made by a newer Aquila, and what this version does not know is left out.";
+        return text + " Nothing you have is replaced.";
+    }
+
+    /// <summary>Brings a pack in: its pages to the chosen screen or window, its cards onto the chosen page — or as pages
+    /// of their own when no page is chosen — its presets to the list; then the first page that came in is chosen.
+    /// Throws what the file system throws.</summary>
+    public void Import(PackService.Pack pack)
+    {
+        var arrived = _packs.Import(pack, _widgets.IsEditing);
+        var pages = arrived.Pages.ToList();
+        if (_chosenPage is { } chosen) foreach (var card in arrived.Cards) _widgets.AddCard(card, chosen);
+        else pages.AddRange(arrived.Cards);
+
+        if (_chosenScreen is { } screen && pages.Count > 0 && _widgets.AddPages(pages, screen) is { } first)
+            _chosenPage = first;
+        Refresh();
+    }
     [ObservableProperty] private bool _rotate;
     [ObservableProperty] private IReadOnlyList<TurnInterval> _intervals = [];
     [ObservableProperty] private TurnInterval? _interval;

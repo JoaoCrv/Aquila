@@ -14,12 +14,8 @@ namespace Aquila.Tests;
 /// holds, the import either yields a preset the app can draw with, or refuses it. It never throws — an exception
 /// here is the application falling over because of a file someone shared.
 /// </summary>
-public sealed class PresetImportProperties : IDisposable
+public sealed class PresetImportProperties
 {
-    private readonly string _folder = Directory.CreateTempSubdirectory("aquila-tests-").FullName;
-
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
-
     [Property(MaxTest = 500)]
     public Property Any_file_is_imported_drawable_or_refused() =>
         Prop.ForAll(PresetFiles.Any(), json => Import(json) is not { } preset || Drawable(preset));
@@ -150,9 +146,7 @@ public sealed class PresetImportProperties : IDisposable
         var led = Import("""{"id":"led","bar":{"thickness":14,"block":5,"blockGap":2,"layout":"Above","fill":"Gradient"}}""");
         Assert.NotNull(led);
 
-        var path = Path.Combine(_folder, "led-out.json");
-        File.WriteAllText(path, PresetService.Text(led!));
-        var again = NewService().Import(path);
+        var again = NewService().Import(PresetService.Text(led!), "led", out _, out _);
 
         Assert.NotNull(again);
         Assert.Equal((5d, 2d, BarLayout.Above, BarShade.Gradient),
@@ -164,12 +158,7 @@ public sealed class PresetImportProperties : IDisposable
         Assert.All(BuiltIns(), builtIn => Assert.Equal(0d, builtIn.Preset!.Bar.Block));
     }
 
-    private Preset? Import(string json)
-    {
-        var path = Path.Combine(_folder, $"{Guid.NewGuid():N}.json");
-        File.WriteAllText(path, json);
-        return NewService().Import(path);
-    }
+    private Preset? Import(string json) => NewService().Import(json, "imported", out _, out _);
 
     private static PresetService NewService() =>
         new(NullLogger<PresetService>.Instance,

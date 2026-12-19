@@ -520,7 +520,9 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
     public static string Text(Preset preset) => JsonSerializer.Serialize(preset, _write);
 
     /// <summary>
-    /// Reads a preset from a file and adds it to the session. Null when the file is not one.
+    /// Reads a preset — a file's text, as a pack carries it (<see cref="PackService"/>) — and adds it to the
+    /// session. Null when the text is not one. <paramref name="name"/> is what the sender called the file, the
+    /// name a preset arriving without one takes.
     ///
     /// IT NEVER OVERWRITES. A preset arriving with an id you already have takes a free one and the next
     /// name up, exactly as Duplicate does. Someone sending you their Ember must not be able to replace
@@ -533,35 +535,34 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
     /// anybody meant by "import".
     ///
     /// Registered the way a duplicate is, so it belongs to the session: Save writes the file and Discard
-    /// leaves nothing behind.
+    /// leaves nothing behind (outside an edit session, the pack's import commits it at once).
+    ///
+    /// Says whether the text came from a newer Aquila — something only the importer can tell the user at the
+    /// moment it matters, because once read the preset holds only what this version understood — and which
+    /// id it asked for: the one the widgets of the same pack name, to be pointed at the id it got.
     /// </summary>
-    public Preset? Import(string path) => Import(path, out _);
-
-    /// <summary>
-    /// As <see cref="Import(string)"/>, and says whether the file came from a newer Aquila — something only
-    /// the importer can tell the user at the moment it matters, because once read the preset holds only
-    /// what this version understood and no longer carries the difference.
-    /// </summary>
-    public Preset? Import(string path, out bool newer)
+    public Preset? Import(string text, string name, out bool newer, out string asked)
     {
         newer = false;
+        asked = string.Empty;
         Preset? read;
 
         try
         {
-            read = JsonSerializer.Deserialize<Preset>(File.ReadAllText(path), _read);
+            read = JsonSerializer.Deserialize<Preset>(text, _read);
         }
         catch (Exception e)
         {
-            logger.LogWarning(e, "Preset import failed: {Path}", path);
+            logger.LogWarning(e, "Preset import failed: {Name}", name);
             return null;
         }
 
         if (read is null) return null;
+        asked = string.IsNullOrWhiteSpace(read.Id) ? string.Empty : read.Id;
 
         // A preset arriving without one is named after the file it came in, which is at least what the
         // sender called it.
-        if (string.IsNullOrWhiteSpace(read.Name)) read.Name = Path.GetFileNameWithoutExtension(path);
+        if (string.IsNullOrWhiteSpace(read.Name)) read.Name = name;
 
         read.IsBuiltIn = false;
 
@@ -577,13 +578,13 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
         // The same repair every preset read from disk gets. Import skipped it at first, so an imported
         // preset kept the case-sensitive dictionary the reader builds, and one naming "Primary" missed the
         // ramp it was asking for; one with no ramps at all arrived with nothing to draw in.
-        if (!Accept(read, path)) return null;
+        if (!Accept(read, name)) return null;
 
         Register(read);
         _created.Add(read.Id);
         Sort();
 
-        logger.LogInformation("Preset imported as {Id} from {Path}", read.Id, path);
+        logger.LogInformation("Preset imported as {Id} from {Name}", read.Id, name);
         return read;
     }
 

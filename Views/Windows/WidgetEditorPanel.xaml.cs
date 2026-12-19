@@ -352,8 +352,6 @@ public partial class WidgetEditorPanel : Wpf.Ui.Controls.FluentWindow
         if (sender is FrameworkElement { DataContext: PresetRow row }) ViewModel.DeletePresetCommand.Execute(row.Preset);
     }
 
-    private const string PresetFilter = "Aquila preset (*.json)|*.json|All files (*.*)|*.*";
-
     /// <summary>
     /// Writes a preset to a pack: a row's, from its own menu, or the one on screen, from the preset view's.
     /// A pack, as pages and cards are, so a preset that one day carries pictures carries them in the same file.
@@ -399,7 +397,7 @@ public partial class WidgetEditorPanel : Wpf.Ui.Controls.FluentWindow
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Import preset",
-            Filter = PresetFilter,
+            Filter = Aquila.Services.PackService.OpenFilter,
             Multiselect = false,
             CheckFileExists = true,
         };

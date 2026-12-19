@@ -89,6 +89,27 @@ namespace Aquila.Views.Pages
                 Export("Export card", folder.Name, path => ViewModel.ExportFolder(folder, path));
         }
 
+        /// <summary>Reads a pack, says what it brings and where it goes, and brings it in when asked to.</summary>
+        private async void Import_Click(object sender, RoutedEventArgs e)
+        {
+            var owner = Window.GetWindow(this);
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Import", Filter = PackService.OpenFilter, Multiselect = false, CheckFileExists = true,
+            };
+            if (dialog.ShowDialog(owner) != true) return;
+
+            if (ViewModel.ReadPack(dialog.FileName) is not { } pack)
+            {
+                await Dialogs.Tell("Import", "That file could not be read as an Aquila pack.", owner);
+                return;
+            }
+            if (!await Dialogs.Ask("Import", ViewModel.Describe(pack), "Import", "Not now", owner)) return;
+
+            try { ViewModel.Import(pack); }
+            catch (System.Exception ex) { await Dialogs.Tell("Import", $"The pack could not be brought in. {ex.Message}", owner); }
+        }
+
         /// <summary>Asks where a pack goes and writes it there. A failure says why: the file system's reasons — a
         /// folder that vanished, a file held open — are the only ones left, and "export failed" alone says nothing.
         /// </summary>
