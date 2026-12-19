@@ -248,6 +248,39 @@
         <Setter Property="Margin" Value="0,2,0,0" />
     </Style>
 
+    <!-- A tab: the widget editor's three, Settings' four. A MenuToggle, so the click asks the view model and the tab
+         only shows the answer: a radio button would write its own state, and unchecking the last tab would write too.
+         The open one is semibold in the primary text with a short accent bar under it; the others recede. -->
+    <Style x:Key="TabHeader" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <!-- A click on a tab leaves the keys where they were, so the arrows go on moving the widget. -->
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid x:Name="Face" Height="40" Margin="0,0,24,0" Background="Transparent" Opacity="0.7">
+                        <ContentPresenter x:Name="Label" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                          TextElement.FontSize="14"/>
+                        <Border x:Name="Indicator" Width="16" Height="3" CornerRadius="1.5"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" Visibility="Hidden"
+                                Background="{DynamicResource Aquila.Chrome.Accent}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Face" Property="Opacity" Value="1"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Face" Property="Opacity" Value="1"/>
+                            <Setter TargetName="Label" Property="TextElement.FontWeight" Value="SemiBold"/>
+                            <Setter TargetName="Indicator" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="SectionHeading" TargetType="TextBlock">
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="SemiBold" />

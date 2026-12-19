@@ -7,6 +7,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:controls="clr-namespace:Aquila.Controls"
+    xmlns:vm="clr-namespace:Aquila.ViewModels.Pages"
     Title="SettingsPage"
     d:DataContext="{d:DesignInstance local:SettingsPage,
                                      IsDesignTimeCreatable=False}"
@@ -15,305 +16,318 @@
     mc:Ignorable="d"
     Style="{StaticResource BasePageStyle}">
 
-    <!-- One CardControl per setting, under plain text section headings — the shape WPF-UI's own gallery
-         uses, and the shape Windows Settings uses.
+    <!-- One CardControl per setting, in four tabs — the shape WPF-UI's own gallery uses, and the shape Windows
+         Settings uses. The page had grown to one long scroll; the tabs are what the headings were, and Hardware puts
+         everything about reading the machine in one place.
 
          It replaced a hand-built version of the same thing: rows made of Grids inside one expander per
          group, with our own hover trigger, our own MinHeight so the highlight covered the row, and our own
          CardExpander style. CardControl derives from ButtonBase, so hover, padding, corners and the icon
          slot all come with it and those four workarounds are gone.
 
-         Expanders are kept only where a section really is a list of related switches rather than a single
-         setting — the dashboard cards, and updates with its status text. -->
+         An expander is kept only where a setting carries a status that would not fit beside its header: updates. -->
 
-    <StackPanel>
+    <StackPanel Margin="0,0,0,20">
+
+        <!-- Focusable here, unlike the editor's: nothing else on this page wants the keys. -->
+        <StackPanel Orientation="Horizontal" Margin="2,0,0,12">
+            <controls:MenuToggle Style="{StaticResource TabHeader}" Content="General" Focusable="True"
+                                 Command="{Binding ViewModel.ShowTabCommand}" CommandParameter="{x:Static vm:SettingsTab.General}"
+                                 IsChecked="{Binding ViewModel.SelectedTab, Mode=OneWay, Converter={StaticResource Match}, ConverterParameter=General}"/>
+            <controls:MenuToggle Style="{StaticResource TabHeader}" Content="Appearance" Focusable="True"
+                                 Command="{Binding ViewModel.ShowTabCommand}" CommandParameter="{x:Static vm:SettingsTab.Appearance}"
+                                 IsChecked="{Binding ViewModel.SelectedTab, Mode=OneWay, Converter={StaticResource Match}, ConverterParameter=Appearance}"/>
+            <controls:MenuToggle Style="{StaticResource TabHeader}" Content="Hardware" Focusable="True"
+                                 Command="{Binding ViewModel.ShowTabCommand}" CommandParameter="{x:Static vm:SettingsTab.Hardware}"
+                                 IsChecked="{Binding ViewModel.SelectedTab, Mode=OneWay, Converter={StaticResource Match}, ConverterParameter=Hardware}"/>
+            <controls:MenuToggle Style="{StaticResource TabHeader}" Content="Limits" Focusable="True"
+                                 Command="{Binding ViewModel.ShowTabCommand}" CommandParameter="{x:Static vm:SettingsTab.Limits}"
+                                 IsChecked="{Binding ViewModel.SelectedTab, Mode=OneWay, Converter={StaticResource Match}, ConverterParameter=Limits}"/>
+        </StackPanel>
+
+        <!-- ── General ─────────────────────────────────────────────────────────────────────────── -->
+        <StackPanel Visibility="{Binding ViewModel.SelectedTab, Converter={StaticResource Match}, ConverterParameter=General}">
+            <ui:CardControl Icon="{ui:SymbolIcon Window24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Minimize to tray" />
+                        <TextBlock Style="{StaticResource SettingHint}" Text="Closing the window leaves Aquila running in the notification area." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch IsChecked="{Binding ViewModel.MinimizeToTray}" />
+            </ui:CardControl>
+
+            <ui:CardControl Icon="{ui:SymbolIcon ArrowMinimize24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Start minimized" />
+                        <TextBlock Style="{StaticResource SettingHint}" Text="Launch straight to the tray, without opening the window." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch IsChecked="{Binding ViewModel.StartMinimized}" />
+            </ui:CardControl>
+
+            <ui:CardControl Icon="{ui:SymbolIcon Power24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Start with Windows" />
+                        <TextBlock Style="{StaticResource SettingHint}" Text="Runs at logon. Requires the elevation task, since reading some sensors needs administrator rights." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch IsChecked="{Binding ViewModel.StartWithWindows}" />
+            </ui:CardControl>
+
+            <!-- An expander, because this one carries a status message that changes and would not fit beside
+                 a header. -->
+            <ui:CardExpander x:Name="UpdatesCard" Icon="{ui:SymbolIcon ArrowSync24}">
+                <ui:CardExpander.Header>
+                    <StackPanel>
+                        <TextBlock Text="Updates" />
+                        <TextBlock Style="{StaticResource SettingHint}" Text="{Binding ViewModel.AppVersion, Mode=OneWay}" />
+                    </StackPanel>
+                </ui:CardExpander.Header>
+
+                <StackPanel Margin="0,4,0,0">
+                    <TextBlock Style="{StaticResource SettingHint}" Margin="0"
+                               Text="Aquila can check silently on startup and will notify you before any download or restart." />
+                    <TextBlock Margin="0,8,0,0" Style="{StaticResource StatusText}"
+                               controls:Status.Kind="{Binding ViewModel.UpdateStatusKind, Mode=OneWay}"
+                               Text="{Binding ViewModel.UpdateStatusMessage, Mode=OneWay}" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <!-- "Install update" once one is known: the same command, which checks, asks once and installs. -->
+                        <ui:Button Command="{Binding ViewModel.CheckForUpdatesCommand, Mode=OneWay}"
+                                   Content="{Binding ViewModel.UpdateButtonText, Mode=OneWay}"
+                                   Icon="{ui:SymbolIcon ArrowDownload24}" />
+                        <ui:ProgressRing Width="18" Height="18" Margin="10,0,0,0"
+                                         VerticalAlignment="Center" IsIndeterminate="True"
+                                         Visibility="{Binding ViewModel.IsCheckingForUpdates, Converter={StaticResource BoolToVisibility}, Mode=OneWay}" />
+                    </StackPanel>
+                </StackPanel>
+            </ui:CardExpander>
+
+            <ui:CardControl Icon="{ui:SymbolIcon Bug24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Verbose logging" />
+                        <TextBlock Style="{StaticResource SettingHint}" Text="Writes detailed logs to Documents\Aquila\logs\. Disabled by default." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch IsChecked="{Binding ViewModel.EnableVerboseLogging}" />
+            </ui:CardControl>
+        </StackPanel>
 
         <!-- ── Appearance ──────────────────────────────────────────────────────────────────────── -->
-        <TextBlock Style="{StaticResource SectionHeading}" Margin="2,0,0,8" Text="Appearance" />
+        <StackPanel Visibility="{Binding ViewModel.SelectedTab, Converter={StaticResource Match}, ConverterParameter=Appearance}">
+            <!-- Style and brightness are two orthogonal choices, so they get two controls rather than one
+                 list of every combination — which would also put an ambiguous "System" among them. Adding a
+                 third style later costs one entry instead of three. -->
+            <ui:CardControl Icon="{ui:SymbolIcon Color24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Theme" />
+                        <TextBlock Style="{StaticResource SettingHint}" Text="Aquila is our own look. Windows Fluent leaves the app plain, including your Windows accent colour." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ComboBox MinWidth="160"
+                          ItemsSource="{Binding ViewModel.ThemeStyleOptions}"
+                          SelectedItem="{Binding ViewModel.SelectedThemeStyle}"
+                          DisplayMemberPath="Label" />
+            </ui:CardControl>
 
-        <!-- Style and brightness are two orthogonal choices, so they get two controls rather than one
-             list of every combination — which would also put an ambiguous "System" among them. Adding a
-             third style later costs one entry instead of three. -->
-        <ui:CardControl Icon="{ui:SymbolIcon Color24}">
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Text="Theme" />
-                    <TextBlock Style="{StaticResource SettingHint}" Text="Aquila is our own look. Windows Fluent leaves the app plain, including your Windows accent colour." />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <ComboBox MinWidth="160"
-                      ItemsSource="{Binding ViewModel.ThemeStyleOptions}"
-                      SelectedItem="{Binding ViewModel.SelectedThemeStyle}"
-                      DisplayMemberPath="Label" />
-        </ui:CardControl>
+            <ui:CardControl Icon="{ui:SymbolIcon WeatherSunny24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Brightness" />
+                        <TextBlock Style="{StaticResource SettingHint}" Text="{Binding ViewModel.SideHint}" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ComboBox MinWidth="160"
+                          IsEnabled="{Binding ViewModel.CanChooseSide}"
+                          ItemsSource="{Binding ViewModel.ThemeOptions}"
+                          SelectedItem="{Binding ViewModel.SelectedTheme}"
+                          DisplayMemberPath="Label" />
+            </ui:CardControl>
 
-        <ui:CardControl Icon="{ui:SymbolIcon WeatherSunny24}">
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Text="Brightness" />
-                    <TextBlock Style="{StaticResource SettingHint}" Text="{Binding ViewModel.SideHint}" />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <ComboBox MinWidth="160"
-                      IsEnabled="{Binding ViewModel.CanChooseSide}"
-                      ItemsSource="{Binding ViewModel.ThemeOptions}"
-                      SelectedItem="{Binding ViewModel.SelectedTheme}"
-                      DisplayMemberPath="Label" />
-        </ui:CardControl>
+            <!-- The preset the app's own surfaces wear. Making and editing presets belongs to the widget
+                 editor; this only chooses which one dresses the dashboard and the pages. -->
+            <ui:CardControl Icon="{ui:SymbolIcon PaintBrush24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Dashboard preset" />
+                        <TextBlock Style="{StaticResource SettingHint}"
+                                   Text="{Binding ViewModel.SurfacePresetDescription, Mode=OneWay}" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ComboBox MinWidth="160"
+                          ItemsSource="{Binding ViewModel.Presets}"
+                          SelectedItem="{Binding ViewModel.SelectedSurfacePreset}"
+                          DisplayMemberPath="Name" />
+            </ui:CardControl>
 
-        <!-- The preset the app's own surfaces wear. Making and editing presets belongs to the widget
-             editor; this only chooses which one dresses the dashboard and the pages. -->
-        <ui:CardControl Icon="{ui:SymbolIcon PaintBrush24}">
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Text="Dashboard preset" />
-                    <TextBlock Style="{StaticResource SettingHint}"
-                               Text="{Binding ViewModel.SurfacePresetDescription, Mode=OneWay}" />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <ComboBox MinWidth="160"
-                      ItemsSource="{Binding ViewModel.Presets}"
-                      SelectedItem="{Binding ViewModel.SelectedSurfacePreset}"
-                      DisplayMemberPath="Name" />
-        </ui:CardControl>
+            <ui:CardControl Icon="{ui:SymbolIcon Play24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Motion" />
+                        <TextBlock Style="{StaticResource SettingHint}" Text="Whether a reading travels to its new value or jumps to it. Dials and bars sweep; numbers and trends never do. Off costs nothing." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ComboBox MinWidth="120"
+                          ItemsSource="{Binding ViewModel.MotionOptions}"
+                          SelectedItem="{Binding ViewModel.SelectedMotion}"
+                          DisplayMemberPath="Label" />
+            </ui:CardControl>
 
-        <ui:CardControl Icon="{ui:SymbolIcon Timer24}">
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Text="Polling interval" />
-                    <TextBlock Style="{StaticResource SettingHint}" Text="How often hardware is read. Shorter is more responsive and uses a little more CPU." />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <ComboBox MinWidth="120"
-                      ItemsSource="{Binding ViewModel.PollingIntervalOptions}"
-                      SelectedItem="{Binding ViewModel.SelectedPollingInterval}"
-                      DisplayMemberPath="Label" />
-        </ui:CardControl>
+            <!-- Beside Motion because it is the other half of the same cost: how long things move, and how many
+                 frames a second they are drawn at while they do. A machine setting, never a widget's. -->
+            <ui:CardControl Icon="{ui:SymbolIcon TopSpeed24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Frame rate" />
+                        <TextBlock Style="{StaticResource SettingHint}" Text="The most frames a second anything moving is drawn at. Fewer cost less." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ComboBox MinWidth="120"
+                          ItemsSource="{Binding ViewModel.FrameRateOptions}"
+                          SelectedItem="{Binding ViewModel.SelectedFrameRate}"
+                          DisplayMemberPath="Label" />
+            </ui:CardControl>
 
-        <ui:CardControl Icon="{ui:SymbolIcon Play24}">
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Text="Motion" />
-                    <TextBlock Style="{StaticResource SettingHint}" Text="Whether a reading travels to its new value or jumps to it. Dials and bars sweep; numbers and trends never do. Off costs nothing." />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <ComboBox MinWidth="120"
-                      ItemsSource="{Binding ViewModel.MotionOptions}"
-                      SelectedItem="{Binding ViewModel.SelectedMotion}"
-                      DisplayMemberPath="Label" />
-        </ui:CardControl>
+            <!-- The one movement that never stops, so asked for apart from the speed and off by default: with it, every chart
+                 on screen is drawn at the frame rate, all the time. -->
+            <ui:CardControl Icon="{ui:SymbolIcon DataLine24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Slide charts with time" />
+                        <TextBlock Style="{StaticResource SettingHint}" Text="The lines move left steadily between readings instead of a step at each. Draws every chart at the frame rate, all the time. Needs motion on." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch IsChecked="{Binding ViewModel.SlideCharts}" />
+            </ui:CardControl>
 
-        <!-- Beside Motion because it is the other half of the same cost: how long things move, and how many
-             frames a second they are drawn at while they do. A machine setting, never a widget's. -->
-        <ui:CardControl Icon="{ui:SymbolIcon TopSpeed24}">
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Text="Frame rate" />
-                    <TextBlock Style="{StaticResource SettingHint}" Text="The most frames a second anything moving is drawn at. Fewer cost less." />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <ComboBox MinWidth="120"
-                      ItemsSource="{Binding ViewModel.FrameRateOptions}"
-                      SelectedItem="{Binding ViewModel.SelectedFrameRate}"
-                      DisplayMemberPath="Label" />
-        </ui:CardControl>
+            <!-- The third part of the same cost: what draws the frames. Off is the processor, which is the default
+                 (#50): the graphics card's device alone holds more memory than everything Aquila keeps. -->
+            <ui:CardControl Icon="{ui:SymbolIcon DeveloperBoard24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Draw with the graphics card" />
+                        <TextBlock Style="{StaticResource SettingHint}" Text="Off, Aquila draws with the processor: about 200 MB less memory, for a little more processor time, more at high frame rates. Takes effect when Aquila next starts." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch IsChecked="{Binding ViewModel.DrawWithGraphicsCard}" />
+            </ui:CardControl>
+        </StackPanel>
 
-        <!-- The one movement that never stops, so asked for apart from the speed and off by default: with it, every chart
-             on screen is drawn at the frame rate, all the time. -->
-        <ui:CardControl Icon="{ui:SymbolIcon DataLine24}">
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Text="Slide charts with time" />
-                    <TextBlock Style="{StaticResource SettingHint}" Text="The lines move left steadily between readings instead of a step at each. Draws every chart at the frame rate, all the time. Needs motion on." />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <ui:ToggleSwitch IsChecked="{Binding ViewModel.SlideCharts}" />
-        </ui:CardControl>
+        <!-- ── Hardware ────────────────────────────────────────────────────────────────────────── -->
+        <StackPanel Visibility="{Binding ViewModel.SelectedTab, Converter={StaticResource Match}, ConverterParameter=Hardware}">
+            <ui:CardControl Icon="{ui:SymbolIcon Timer24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Polling interval" />
+                        <TextBlock Style="{StaticResource SettingHint}" Text="How often hardware is read. Shorter is more responsive and uses a little more CPU." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ComboBox MinWidth="120"
+                          ItemsSource="{Binding ViewModel.PollingIntervalOptions}"
+                          SelectedItem="{Binding ViewModel.SelectedPollingInterval}"
+                          DisplayMemberPath="Label" />
+            </ui:CardControl>
 
-        <!-- The third part of the same cost: what draws the frames. Off is the processor, which is the default
-             (#50): the graphics card's device alone holds more memory than everything Aquila keeps. -->
-        <ui:CardControl Icon="{ui:SymbolIcon DeveloperBoard24}">
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Text="Draw with the graphics card" />
-                    <TextBlock Style="{StaticResource SettingHint}" Text="Off, Aquila draws with the processor: about 200 MB less memory, for a little more processor time, more at high frame rates. Takes effect when Aquila next starts." />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <ui:ToggleSwitch IsChecked="{Binding ViewModel.DrawWithGraphicsCard}" />
-        </ui:CardControl>
-
-        <!-- ── Behaviour ───────────────────────────────────────────────────────────────────────── -->
-        <!-- ── Limits ──────────────────────────────────────────────────────────────────────────── -->
-        <TextBlock Style="{StaticResource SectionHeading}" Text="Limits" />
-
-        <!-- One row per FAMILY of readings, not per sensor: a limit set here covers every reading judged on
-             that scale — the pills in the title bar, the pressure ribbon, and every card that colours by
-             the same name. Editing them sensor by sensor would be the opposite of one place. -->
-        <ItemsControl ItemsSource="{Binding ViewModel.Thresholds}">
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <ui:CardControl Icon="{ui:SymbolIcon Temperature24}">
-                        <ui:CardControl.Header>
-                            <StackPanel>
-                                <TextBlock Text="{Binding Name}" />
-                                <TextBlock Style="{StaticResource SettingHint}" Text="{Binding Detail}" />
-                                <!-- Only when the numbers came from the part itself. A drive knows its own
-                                     limits better than we do, and it should be visible that this row is
-                                     showing them rather than our generic guess. -->
-                                <TextBlock Style="{StaticResource SettingHint}" Text="{Binding Source}"
-                                           Opacity="0.9" FontStyle="Italic"
-                                           Visibility="{Binding Source, Converter={StaticResource NullToCollapsed}}" />
-                            </StackPanel>
-                        </ui:CardControl.Header>
-
-                        <StackPanel Orientation="Horizontal">
-                            <!-- Each number's floor and ceiling follow its neighbours, so the three can
-                                 never cross and nothing has to be corrected behind the user.
-
-                                 Wide enough for the number AND the two spin buttons: NumberBox places them
-                                 inside the field, so a box sized for the digits alone shows only arrows.
-
-                                 The clear button is off. It appears on focus as a THIRD button inside the
-                                 same field and squeezes the digits back out — and clearing a limit to
-                                 nothing is not a state these three numbers have anyway. -->
-                            <StackPanel Margin="0,0,10,0">
-                                <TextBlock Style="{StaticResource SettingHint}" Margin="0,0,0,4" Text="Elevated" />
-                                <ui:NumberBox Width="124" MaxDecimalPlaces="0" SmallChange="1" LargeChange="5"
-                                              ClearButtonEnabled="False"
-                                              Minimum="0" Maximum="{Binding ElevatedMax}"
-                                              Value="{Binding Elevated, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            </StackPanel>
-
-                            <StackPanel Margin="0,0,10,0">
-                                <TextBlock Style="{StaticResource SettingHint}" Margin="0,0,0,4" Text="Alert" />
-                                <ui:NumberBox Width="124" MaxDecimalPlaces="0" SmallChange="1" LargeChange="5"
-                                              ClearButtonEnabled="False"
-                                              Minimum="{Binding AlertMin}" Maximum="{Binding AlertMax}"
-                                              Value="{Binding Alert, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            </StackPanel>
-
-                            <StackPanel Margin="0,0,10,0">
-                                <TextBlock Style="{StaticResource SettingHint}" Margin="0,0,0,4" Text="Critical" />
-                                <ui:NumberBox Width="124" MaxDecimalPlaces="0" SmallChange="1" LargeChange="5"
-                                              ClearButtonEnabled="False"
-                                              Minimum="{Binding CriticalMin}"
-                                              Value="{Binding Critical, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            </StackPanel>
-
-                            <ui:Button VerticalAlignment="Bottom" Content="Reset"
-                                       IsEnabled="{Binding IsCustom}"
-                                       Command="{Binding ResetCommand}" />
-                        </StackPanel>
-                    </ui:CardControl>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
-        <TextBlock Style="{StaticResource SectionHeading}" Text="Behaviour" />
-
-        <ui:CardControl Icon="{ui:SymbolIcon Window24}">
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Text="Minimize to tray" />
-                    <TextBlock Style="{StaticResource SettingHint}" Text="Closing the window leaves Aquila running in the notification area." />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <ui:ToggleSwitch IsChecked="{Binding ViewModel.MinimizeToTray}" />
-        </ui:CardControl>
-
-        <ui:CardControl Icon="{ui:SymbolIcon ArrowMinimize24}">
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Text="Start minimized" />
-                    <TextBlock Style="{StaticResource SettingHint}" Text="Launch straight to the tray, without opening the window." />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <ui:ToggleSwitch IsChecked="{Binding ViewModel.StartMinimized}" />
-        </ui:CardControl>
-
-        <ui:CardControl Icon="{ui:SymbolIcon Power24}">
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Text="Start with Windows" />
-                    <TextBlock Style="{StaticResource SettingHint}" Text="Runs at logon. Requires the elevation task, since reading some sensors needs administrator rights." />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <ui:ToggleSwitch IsChecked="{Binding ViewModel.StartWithWindows}" />
-        </ui:CardControl>
-
-        <!-- ── Diagnostics ─────────────────────────────────────────────────────────────────────── -->
-        <TextBlock Style="{StaticResource SectionHeading}" Text="Diagnostics" />
-
-        <ui:CardControl Icon="{ui:SymbolIcon Bug24}">
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Text="Verbose logging" />
-                    <TextBlock Style="{StaticResource SettingHint}" Text="Writes detailed logs to Documents\Aquila\logs\. Disabled by default." />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <ui:ToggleSwitch IsChecked="{Binding ViewModel.EnableVerboseLogging}" />
-        </ui:CardControl>
-
-        <ui:CardControl Icon="{ui:SymbolIcon DataHistogram24}">
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Text="Sensor explorer" />
-                    <TextBlock Style="{StaticResource SettingHint}" Text="Browse the raw sensor tree from LibreHardwareMonitor and export a full report. Useful for finding sensor identifiers." />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <ui:Button Command="{Binding ViewModel.OpenLhmExplorerCommand}"
-                       Content="Open"
-                       Icon="{ui:SymbolIcon DataHistogram24}" />
-        </ui:CardControl>
-
-        <ui:CardControl Icon="{ui:SymbolIcon DeveloperBoard24}">
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Text="PawnIO" />
-                    <TextBlock Style="{StaticResource SettingHint}" Text="{Binding ViewModel.PawnIoStatus, Mode=OneWay}" />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <StackPanel Orientation="Horizontal">
-                <ui:ProgressRing Width="18" Height="18" Margin="0,0,10,0"
-                                 VerticalAlignment="Center" IsIndeterminate="True"
-                                 Visibility="{Binding ViewModel.IsInstallingPawnIo, Converter={StaticResource BoolToVisibility}, Mode=OneWay}" />
-                <ui:Button Command="{Binding ViewModel.InstallPawnIoCommand}"
-                           Content="Install"
-                           Icon="{ui:SymbolIcon ArrowDownload24}"
-                           Visibility="{Binding ViewModel.CanInstallPawnIo, Converter={StaticResource BoolToVisibility}, Mode=OneWay}" />
-            </StackPanel>
-        </ui:CardControl>
-
-        <!-- ── Updates ─────────────────────────────────────────────────────────────────────────── -->
-        <TextBlock Style="{StaticResource SectionHeading}" Text="Updates" />
-
-        <!-- An expander, because this one carries a status message that changes and would not fit beside
-             a header. -->
-        <ui:CardExpander x:Name="UpdatesCard" Margin="0,0,0,20" Icon="{ui:SymbolIcon ArrowSync24}">
-            <ui:CardExpander.Header>
-                <StackPanel>
-                    <TextBlock Text="Updates" />
-                    <TextBlock Style="{StaticResource SettingHint}" Text="{Binding ViewModel.AppVersion, Mode=OneWay}" />
-                </StackPanel>
-            </ui:CardExpander.Header>
-
-            <StackPanel Margin="0,4,0,0">
-                <TextBlock Style="{StaticResource SettingHint}" Margin="0"
-                           Text="Aquila can check silently on startup and will notify you before any download or restart." />
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource StatusText}"
-                           controls:Status.Kind="{Binding ViewModel.UpdateStatusKind, Mode=OneWay}"
-                           Text="{Binding ViewModel.UpdateStatusMessage, Mode=OneWay}" />
-
-                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                    <!-- "Install update" once one is known: the same command, which checks, asks once and installs. -->
-                    <ui:Button Command="{Binding ViewModel.CheckForUpdatesCommand, Mode=OneWay}"
-                               Content="{Binding ViewModel.UpdateButtonText, Mode=OneWay}"
-                               Icon="{ui:SymbolIcon ArrowDownload24}" />
-                    <ui:ProgressRing Width="18" Height="18" Margin="10,0,0,0"
+            <ui:CardControl Icon="{ui:SymbolIcon DeveloperBoard24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="PawnIO" />
+                        <TextBlock Style="{StaticResource SettingHint}" Text="{Binding ViewModel.PawnIoStatus, Mode=OneWay}" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <StackPanel Orientation="Horizontal">
+                    <ui:ProgressRing Width="18" Height="18" Margin="0,0,10,0"
                                      VerticalAlignment="Center" IsIndeterminate="True"
-                                     Visibility="{Binding ViewModel.IsCheckingForUpdates, Converter={StaticResource BoolToVisibility}, Mode=OneWay}" />
+                                     Visibility="{Binding ViewModel.IsInstallingPawnIo, Converter={StaticResource BoolToVisibility}, Mode=OneWay}" />
+                    <ui:Button Command="{Binding ViewModel.InstallPawnIoCommand}"
+                               Content="Install"
+                               Icon="{ui:SymbolIcon ArrowDownload24}"
+                               Visibility="{Binding ViewModel.CanInstallPawnIo, Converter={StaticResource BoolToVisibility}, Mode=OneWay}" />
                 </StackPanel>
-            </StackPanel>
-        </ui:CardExpander>
+            </ui:CardControl>
+
+            <ui:CardControl Icon="{ui:SymbolIcon DataHistogram24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Sensor explorer" />
+                        <TextBlock Style="{StaticResource SettingHint}" Text="Browse the raw sensor tree from LibreHardwareMonitor and export a full report. Useful for finding sensor identifiers." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:Button Command="{Binding ViewModel.OpenLhmExplorerCommand}"
+                           Content="Open"
+                           Icon="{ui:SymbolIcon DataHistogram24}" />
+            </ui:CardControl>
+        </StackPanel>
+
+        <!-- ── Limits ──────────────────────────────────────────────────────────────────────────── -->
+        <StackPanel Visibility="{Binding ViewModel.SelectedTab, Converter={StaticResource Match}, ConverterParameter=Limits}">
+            <!-- One row per FAMILY of readings, not per sensor: a limit set here covers every reading judged on
+                 that scale — the pills in the title bar, the pressure ribbon, and every card that colours by
+                 the same name. Editing them sensor by sensor would be the opposite of one place. -->
+            <ItemsControl ItemsSource="{Binding ViewModel.Thresholds}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <ui:CardControl Icon="{ui:SymbolIcon Temperature24}">
+                            <ui:CardControl.Header>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" />
+                                    <TextBlock Style="{StaticResource SettingHint}" Text="{Binding Detail}" />
+                                    <!-- Only when the numbers came from the part itself. A drive knows its own
+                                         limits better than we do, and it should be visible that this row is
+                                         showing them rather than our generic guess. -->
+                                    <TextBlock Style="{StaticResource SettingHint}" Text="{Binding Source}"
+                                               Opacity="0.9" FontStyle="Italic"
+                                               Visibility="{Binding Source, Converter={StaticResource NullToCollapsed}}" />
+                                </StackPanel>
+                            </ui:CardControl.Header>
+
+                            <StackPanel Orientation="Horizontal">
+                                <!-- Each number's floor and ceiling follow its neighbours, so the three can
+                                     never cross and nothing has to be corrected behind the user.
+
+                                     Wide enough for the number AND the two spin buttons: NumberBox places them
+                                     inside the field, so a box sized for the digits alone shows only arrows.
+
+                                     The clear button is off. It appears on focus as a THIRD button inside the
+                                     same field and squeezes the digits back out — and clearing a limit to
+                                     nothing is not a state these three numbers have anyway. -->
+                                <StackPanel Margin="0,0,10,0">
+                                    <TextBlock Style="{StaticResource SettingHint}" Margin="0,0,0,4" Text="Elevated" />
+                                    <ui:NumberBox Width="124" MaxDecimalPlaces="0" SmallChange="1" LargeChange="5"
+                                                  ClearButtonEnabled="False"
+                                                  Minimum="0" Maximum="{Binding ElevatedMax}"
+                                                  Value="{Binding Elevated, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,10,0">
+                                    <TextBlock Style="{StaticResource SettingHint}" Margin="0,0,0,4" Text="Alert" />
+                                    <ui:NumberBox Width="124" MaxDecimalPlaces="0" SmallChange="1" LargeChange="5"
+                                                  ClearButtonEnabled="False"
+                                                  Minimum="{Binding AlertMin}" Maximum="{Binding AlertMax}"
+                                                  Value="{Binding Alert, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,10,0">
+                                    <TextBlock Style="{StaticResource SettingHint}" Margin="0,0,0,4" Text="Critical" />
+                                    <ui:NumberBox Width="124" MaxDecimalPlaces="0" SmallChange="1" LargeChange="5"
+                                                  ClearButtonEnabled="False"
+                                                  Minimum="{Binding CriticalMin}"
+                                                  Value="{Binding Critical, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+
+                                <ui:Button VerticalAlignment="Bottom" Content="Reset"
+                                           IsEnabled="{Binding IsCustom}"
+                                           Command="{Binding ResetCommand}" />
+                            </StackPanel>
+                        </ui:CardControl>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
     </StackPanel>
 </Page>

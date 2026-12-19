@@ -25,6 +25,9 @@ namespace Aquila.ViewModels.Pages
     /// "System"); <c>Label</c> is what the user reads.</summary>
     public record ThemeOption(string Id, string Label);
 
+    /// <summary>Settings' four tabs. Limits has one of its own because it is a list as long as the rest together.</summary>
+    public enum SettingsTab { General, Appearance, Hardware, Limits }
+
     public partial class SettingsViewModel : ObservableObject, INavigationAware, IDisposable
     {
         private readonly UpdateService _updateService;
@@ -320,8 +323,16 @@ namespace Aquila.ViewModels.Pages
         /// <summary>Raised when the updates are wanted while the page is already showing.</summary>
         public event Action? UpdatesRequested;
 
+        /// <summary>The tab on show. Kept for the session, as the view model is: Settings opens where it was left.</summary>
+        [ObservableProperty]
+        private SettingsTab _selectedTab = SettingsTab.General;
+
+        [RelayCommand]
+        private void ShowTab(SettingsTab tab) => SelectedTab = tab;
+
         public void ShowUpdates()
         {
+            SelectedTab = SettingsTab.General;
             UpdatesWanted = true;
             UpdatesRequested?.Invoke();
         }
