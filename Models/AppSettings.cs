@@ -81,6 +81,13 @@ public class AppSettings
     /// </summary>
     public Dictionary<string, string> Thresholds { get; set; } = [];
 
+    /// <summary>
+    /// Which kinds of hardware LibreHardwareMonitor reads, by group — "Storage" to false (#66: hard drives that
+    /// should sleep). Only what the user changed is stored, as for the limits, so a group added later starts at its
+    /// own default. The list and the defaults are <c>HardwareGroup.All</c>. Read once, when the hardware is opened.
+    /// </summary>
+    public Dictionary<string, bool> HardwareRead { get; set; } = [];
+
     // Desktop widgets (#24). Off by default while the feature is built out. The widget layout itself
     // lives in widgets.json, not here — it's a document, not a preference.
     public bool DesktopSurfaceEnabled { get; set; } = false;

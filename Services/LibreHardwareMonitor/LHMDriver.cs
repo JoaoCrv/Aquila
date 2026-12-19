@@ -11,12 +11,17 @@ namespace Aquila.Services.LibreHardwareMonitor
     internal class LHMDriver : IHardwareDriver
     {
         private readonly ILogger<LHMDriver> _logger;
+        private readonly SettingsService _settings;
         private Computer? _computer;
         public IComputer? Computer => _computer;
         private LHMTranslater? _translater;
         private bool _hardwareLogged;
 
-        public LHMDriver(ILogger<LHMDriver> logger) => _logger = logger;
+        public LHMDriver(ILogger<LHMDriver> logger, SettingsService settings)
+        {
+            _logger = logger;
+            _settings = settings;
+        }
 
         public string Name => "Libre Hardware Monitor";
         public string Version => "0.9.6";
@@ -31,15 +36,11 @@ namespace Aquila.Services.LibreHardwareMonitor
             _logger.LogInformation("Initializing LHM driver");
             try
             {
-                _computer = new Computer
-                {
-                    IsCpuEnabled = true,
-                    IsMemoryEnabled = true,
-                    IsGpuEnabled = true,
-                    IsMotherboardEnabled = true,
-                    IsStorageEnabled = true,
-                    IsNetworkEnabled = true
-                };
+                // What the user chose to read, once: a group turned off while open would leave its readings frozen
+                // at the last value, since nothing in the model is ever removed. Settings restarts Aquila instead.
+                _computer = new Computer();
+                foreach (var group in HardwareGroup.All)
+                    group.Turn(_computer, group.Reads(_settings.Current));
                 _computer.Open();
                 _translater = new LHMTranslater();
                 _logger.LogInformation("LHM driver initialized");

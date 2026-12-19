@@ -233,6 +233,42 @@
                           DisplayMemberPath="Label" />
             </ui:CardControl>
 
+            <!-- #66: hard drives that should sleep. A switch per kind of hardware LibreHardwareMonitor knows, read once
+                 when Aquila starts, so a change asks for a restart rather than leaving readings frozen. -->
+            <TextBlock Style="{StaticResource SectionHeading}" Text="What Aquila reads" />
+
+            <ui:CardControl Icon="{ui:SymbolIcon ArrowClockwise24}"
+                            Visibility="{Binding ViewModel.NeedsRestart, Converter={StaticResource BoolToVisibility}}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Restart to read what you chose" />
+                        <TextBlock Style="{StaticResource SettingHint}" Text="Aquila opens the hardware once, when it starts." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:Button Content="Restart now" Appearance="Primary" Command="{Binding ViewModel.RestartAquilaCommand}" />
+            </ui:CardControl>
+
+            <ItemsControl ItemsSource="{Binding ViewModel.HardwareRows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <ui:CardControl>
+                            <ui:CardControl.Icon>
+                                <ui:SymbolIcon Symbol="{Binding Icon}" />
+                            </ui:CardControl.Icon>
+                            <ui:CardControl.Header>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Group.Label}" />
+                                    <TextBlock Style="{StaticResource SettingHint}" Text="{Binding Group.Hint}" />
+                                </StackPanel>
+                            </ui:CardControl.Header>
+                            <ui:ToggleSwitch IsChecked="{Binding IsOn}" />
+                        </ui:CardControl>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Style="{StaticResource SectionHeading}" Text="Diagnostics" />
+
             <ui:CardControl Icon="{ui:SymbolIcon DeveloperBoard24}">
                 <ui:CardControl.Header>
                     <StackPanel>

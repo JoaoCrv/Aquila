@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Windows;
 using Aquila.Models;
 using Aquila.Services;
+using Aquila.Services.LibreHardwareMonitor;
 using Serilog.Events;
 using Wpf.Ui;
 using Wpf.Ui.Abstractions.Controls;
@@ -104,6 +105,8 @@ namespace Aquila.ViewModels.Pages
             _theme = theme;
             _presets = presets;
             _themes = themes;
+            // Here, not in InitializeViewModel: that runs on navigation, after the first page has bound an empty list.
+            HardwareRows = [.. HardwareGroup.All.Select(g => new HardwareReadRow(g, g.Reads(settings.Current), OnHardwareMoved))];
             _updateService.StatusChanged += OnUpdateStatusChanged;
             _settings.Changed += OnSettingsChangedExternally;
         }
@@ -261,6 +264,31 @@ namespace Aquila.ViewModels.Pages
         }
 
         public Task OnNavigatedFromAsync() => Task.CompletedTask;
+
+        // ── Hardware ───────────────────────────────────────────────────────────────────────────────
+
+        /// <summary>What LibreHardwareMonitor reads, a switch per kind of hardware (#66).</summary>
+        public IReadOnlyList<HardwareReadRow> HardwareRows { get; }
+
+        /// <summary>The switches differ from what the hardware was opened with. They are read once, at start: a
+        /// group turned off while open would leave its readings frozen, so Aquila restarts instead.</summary>
+        [ObservableProperty]
+        private bool _needsRestart;
+
+        private void OnHardwareMoved()
+        {
+            // Only what differs from the default is stored, as for the limits.
+            foreach (var row in HardwareRows)
+                if (row.IsOn == row.Group.OnByDefault) _settings.Current.HardwareRead.Remove(row.Group.Key);
+                else _settings.Current.HardwareRead[row.Group.Key] = row.IsOn;
+            _settings.Save();
+
+            // Nothing opened the hardware (Aquila unelevated): the next start reads the switches anyway.
+            NeedsRestart = _aquila.Computer is { } computer && HardwareRows.Any(r => r.IsOn != r.Group.IsOn(computer));
+        }
+
+        [RelayCommand]
+        private void RestartAquila() => App.Restart();
 
         public void Dispose()
         {

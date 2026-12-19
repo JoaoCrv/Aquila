@@ -13,6 +13,7 @@ namespace Aquila.ViewModels.Windows
         private readonly UiService _uiService;
         private readonly UpdateService _updateService;
         private readonly AppearanceService _appearance;
+        private readonly AquilaService _aquila;
 
         public bool IsLoading => _uiService.IsLoading;
 
@@ -43,11 +44,12 @@ namespace Aquila.ViewModels.Windows
         public NoticeCenterViewModel Notices { get; }
 
         public MainWindowViewModel(UiService uiService, UpdateService updateService,
-            AppearanceService appearance, TitleBarViewModel titleBar, NoticeCenterViewModel notices)
+            AppearanceService appearance, TitleBarViewModel titleBar, NoticeCenterViewModel notices, AquilaService aquila)
         {
             _uiService = uiService;
             _updateService = updateService;
             _appearance = appearance;
+            _aquila = aquila;
             TitleBar = titleBar;
             Notices = notices;
 
@@ -137,13 +139,16 @@ namespace Aquila.ViewModels.Windows
                     Icon = RailIcon(SymbolRegular.Grid24),
                     TargetPageType = typeof(WidgetsPage)
                 },
-                new NavigationViewItem()
+            ];
+
+            // Not while the drives go unread (#66): the page would show their letters and sizes and nothing else.
+            if (_aquila.Computer?.IsStorageEnabled != false)
+                MenuItems.Add(new NavigationViewItem()
                 {
                     Content = "Storage",
                     Icon = RailIcon(SymbolRegular.Storage24),
                     TargetPageType = typeof(StoragePage)
-                }
-            ];
+                });
 
             FooterMenuItems =
             [
