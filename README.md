@@ -80,6 +80,9 @@ in [SECURITY.md](SECURITY.md#verifying-a-download).
   timer. A window can drop its frame for a second monitor or a TV, and comes back where you left it. A page can
   start as a summary of your machine, made of widgets you can edit — the Home page's, which **Customize** copies
   into a window of its own.
+- **Share pages** — export a page, or a single card from it, as one file that carries its presets and pictures.
+  Imported on another PC, it shrinks to fit the screen and each widget finds the same reading on that machine's
+  parts. Importing adds and never replaces: a pack is data only, and nothing in it can run.
 - **Full sensor coverage** — CPU, GPU (multi-GPU), RAM, network, storage, fans, power and motherboard
   temperatures, plus a sensor explorer for raw access to everything
 
