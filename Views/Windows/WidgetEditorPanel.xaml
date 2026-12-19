@@ -355,8 +355,8 @@
                         <Border Background="{Binding Strip.Alert}"/>
                         <Border Background="{Binding Strip.Critical}"/>
                     </UniformGrid>
-                    <ui:Button x:Name="More" DockPanel.Dock="Right" Style="{StaticResource IconButton}"
-                               Width="28" Height="28" Margin="6,0,0,0" Visibility="Hidden"
+                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource IconButton}"
+                               Width="28" Height="28" Margin="6,0,0,0"
                                Appearance="Transparent" BorderThickness="0"
                                Icon="{ui:SymbolIcon MoreHorizontal24}" ToolTip="More" AutomationProperties.Name="More"
                                ContextMenu="{StaticResource PresetRowMenu}"
@@ -373,13 +373,6 @@
                                TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
             </controls:MenuToggle>
-            <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding IsMouseOver,
-                             RelativeSource={RelativeSource AncestorType=controls:MenuToggle}}"
-                             Value="True">
-                    <Setter TargetName="More" Property="Visibility" Value="Visible"/>
-                </DataTrigger>
-            </DataTemplate.Triggers>
         </DataTemplate>
     </Window.Resources>
 
