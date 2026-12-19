@@ -84,7 +84,8 @@ in [SECURITY.md](SECURITY.md#verifying-a-download).
   Imported on another PC, it shrinks to fit the screen and each widget finds the same reading on that machine's
   parts. Importing adds and never replaces: a pack is data only, and nothing in it can run.
 - **Full sensor coverage** — CPU, GPU (multi-GPU), RAM, network, storage, fans, power and motherboard
-  temperatures, plus a sensor explorer for raw access to everything
+  temperatures, plus a sensor explorer for raw access to everything. Turn off any kind of hardware you would
+  rather Aquila left alone, and hard drives that have gone to sleep are left asleep.
 
 ## Screenshots
 
