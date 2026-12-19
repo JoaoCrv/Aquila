@@ -12,6 +12,9 @@ namespace Aquila.Views.Pages
             ViewModel = viewModel;
             DataContext = this;
             InitializeComponent();
+
+            Loaded += (_, _) => ViewModel.Start();
+            Unloaded += (_, _) => ViewModel.Stop();
         }
     }
 }

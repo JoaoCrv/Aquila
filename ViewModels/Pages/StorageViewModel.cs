@@ -16,12 +16,19 @@ public partial class StorageViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private List<StoragePageDriveItem> _drives = [];
 
-    public StorageViewModel(AquilaService aquila)
+    public StorageViewModel(AquilaService aquila) => _aquila = aquila;
+
+    /// <summary>Reads while the page is on screen, from its Loaded to its Unloaded. It read from the first visit to
+    /// the end of the session, asking Windows about every drive at every poll with the page long gone — which may
+    /// itself be enough to keep a hard drive awake (#66).</summary>
+    public void Start()
     {
-        _aquila = aquila;
+        _aquila.DataUpdated -= OnDataUpdated;
         _aquila.DataUpdated += OnDataUpdated;
         OnDataUpdated();
     }
+
+    public void Stop() => _aquila.DataUpdated -= OnDataUpdated;
 
     private void OnDataUpdated()
     {
@@ -44,7 +51,7 @@ public partial class StorageViewModel : ObservableObject, IDisposable
             Drives[i].Refresh(fixedDrives[i], i < storages.Count ? storages[i] : null);
     }
 
-    public void Dispose() => _aquila.DataUpdated -= OnDataUpdated;
+    public void Dispose() => Stop();
 }
 
 public partial class StoragePageDriveItem : ObservableObject
