@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="2.9.0"></a>
+## [2.9.0](https://www.github.com/JoaoCrv/Aquila/releases/tag/v2.9.0) (2026-12-19)
+
+### Features
+
+* **app:** start again when Windows stops drawing, and say why ([713aeb2](https://www.github.com/JoaoCrv/Aquila/commit/713aeb254a886d4ae453c552efa556d6ab02f54c))
+* **drives:** leave sleeping hard drives asleep ([137a3f0](https://www.github.com/JoaoCrv/Aquila/commit/137a3f04c318c81088c1006ee804cfbae7f18377))
+* **packs:** export a page, a card or a preset as a pack ([a02436d](https://www.github.com/JoaoCrv/Aquila/commit/a02436dc258c40e4c28370deed6751d33fd58b9e))
+* **packs:** import a pack — pages, cards, presets and pictures ([e535a7f](https://www.github.com/JoaoCrv/Aquila/commit/e535a7fbf8bee616c20a8b9b2580eec91cd6e4f0))
+* **pages:** a format on page files, and readings another machine can find ([0e7b78d](https://www.github.com/JoaoCrv/Aquila/commit/0e7b78d250531cfeca1eb3d61b8231d6271972f6))
+* **settings:** choose what Aquila reads, a switch per kind of hardware ([a8aaedd](https://www.github.com/JoaoCrv/Aquila/commit/a8aaeddc7c0786c6b12ca9cacf45dd1ed9439735))
+
+### Bug Fixes
+
+* **editor:** show each preset row's menu at all times ([bc3a6f6](https://www.github.com/JoaoCrv/Aquila/commit/bc3a6f6dd3ccacc644bf6d610945b87572407fc6))
+* **explorer:** a drive icon that exists ([4835210](https://www.github.com/JoaoCrv/Aquila/commit/4835210ebf672f051daa76a6da99c11a987129d1))
+
+### Performance
+
+* **storage:** read the drives only while the Storage page is on screen ([906bf64](https://www.github.com/JoaoCrv/Aquila/commit/906bf641e6f881f8df7ae9adc9e85ac14dfc90f5))
+
 <a name="2.8.0"></a>
 ## [2.8.0](https://www.github.com/JoaoCrv/Aquila/releases/tag/v2.8.0) (2026-12-15)
 
