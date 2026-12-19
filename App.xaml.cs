@@ -161,6 +161,12 @@ namespace Aquila
         /// </summary>
         public static void Restart()
         {
+            StartAnother();
+            Current.Shutdown();
+        }
+
+        private static void StartAnother()
+        {
             _instanceMutex?.ReleaseMutex();
             _instanceMutex?.Dispose();
             _instanceMutex = null;
@@ -168,8 +174,6 @@ namespace Aquila
             if (!(ElevationService.IsVelopackInstalled() && ElevationService.TaskExists() && ElevationService.RunTask()))
                 System.Diagnostics.Process.Start(
                     new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true });
-
-            Current.Shutdown();
         }
 
         /// <summary>
@@ -317,6 +321,19 @@ namespace Aquila
                     Models.StatusKind.Caution);
             }
 
+            // The run before ended when Windows stopped drawing for it (#62). An event, not a condition: it happened,
+            // and is over. Within a minute of it, this run is the one that run started.
+            if (File.Exists(AquilaPaths.GraphicsLost))
+            {
+                var at = File.GetLastWriteTime(AquilaPaths.GraphicsLost);
+                try { File.Delete(AquilaPaths.GraphicsLost); } catch (IOException) { }
+                notices.Raise(
+                    "Aquila closed when Windows stopped drawing",
+                    $"At {at:t}. It is usually a game or the graphics driver crashing, and an app cannot draw again after it"
+                    + (DateTime.Now - at < TimeSpan.FromMinutes(1) ? ", so Aquila started again by itself." : "."),
+                    Models.StatusKind.Caution);
+            }
+
             _ = Services.GetRequiredService<UpdateService>()
                 .CheckForUpdatesSilentlyAndNotifyAsync(
                     Services.GetService<ISnackbarService>(),
@@ -341,7 +358,28 @@ namespace Aquila
         private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
             Log.Fatal(e.Exception, "Unhandled UI exception");
+
+            // #62: WPF's channel to the compositor gave way — twice on João's machine, each as a game crashed, once an
+            // OutOfMemoryException and once UCEERR_RENDERTHREADFAILURE, both out of DUCE.Channel.SyncFlush. Nothing in
+            // this process can draw again, so another Aquila takes over and says why. Not within a minute of starting:
+            // a channel lost that soon would be lost again, and a loop of restarts is worse than a closed app.
+            if (GraphicsLost(e.Exception))
+            {
+                try
+                {
+                    File.WriteAllText(AquilaPaths.GraphicsLost, DateTime.Now.ToString("o"));
+                    if (DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime > TimeSpan.FromMinutes(1))
+                        StartAnother();
+                }
+                catch (Exception ex) { Log.Error(ex, "Could not start Aquila again"); }
+            }
+
             Log.CloseAndFlush();
         }
+
+        /// <summary>Thrown out of WPF's channel to the compositor — by its frames, not its type, which has been two.</summary>
+        private static bool GraphicsLost(Exception e) =>
+            new System.Diagnostics.StackTrace(e).GetFrames().Any(f =>
+                f.GetMethod()?.DeclaringType?.FullName == "System.Windows.Media.Composition.DUCE+Channel");
     }
 }

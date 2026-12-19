@@ -15,6 +15,11 @@ public static class AquilaPaths
     public static string Pages    => Path.Combine(Root, "pages");
     public static string Logs     => Path.Combine(Root, "logs");
 
+    /// <summary>When Windows last stopped drawing for Aquila (#62): written as the app dies, read and deleted at the
+    /// next start, which says so. A file of its own, not a setting: saving settings tells the app they changed, and
+    /// nothing should run on the way down.</summary>
+    public static string GraphicsLost => Path.Combine(Root, "graphics-lost.txt");
+
     /// <summary>Pictures pages use, named by file (<see cref="Pictures"/>).</summary>
     public static string Assets   => Path.Combine(Root, "assets");
 
