@@ -742,6 +742,9 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
         preset.Title.Background ??= new PresetTitle().Background;
         preset.Title.Border ??= new();
         preset.Value ??= new();
+        preset.Shape ??= new();
+        preset.Shape.Stroke ??= new PresetShape().Stroke;
+        preset.Shape.Fill ??= new PresetShape().Fill;
 
         if (preset.Ramps.Count == 0)
         {

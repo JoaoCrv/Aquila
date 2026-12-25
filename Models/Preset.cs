@@ -98,6 +98,7 @@ public sealed class Preset : INotifyPropertyChanged
     public PresetNumber Number { get; set; } = new();
     public PresetTitle Title { get; set; } = new();
     public PresetText Value { get; set; } = new();
+    public PresetShape Shape { get; set; } = new();
 
     /// <summary>True for presets shipped inside the app. They can be duplicated but never overwritten, so a
     /// bad edit is always recoverable — and one of them is the app's own identity.</summary>
@@ -314,6 +315,18 @@ public sealed class PresetTitleBorder : PresetFill
 
 // A note that applies to all four of these: none of them names a ramp. The SERIES does, and one thing
 // said in two places is a thing that ends up disagreeing with itself. What is left here is the shape.
+
+/// <summary>
+/// How a Shape is painted (docs/cores-e-formas, phase 2): its outline, what fills it and how thick the outline is at
+/// the kind's size. A shape represents nothing, so these are colours — paints, a gradient allowed — and not ramps,
+/// like the panel's own. What the shape IS (a line, an ellipse) is the widget's.
+/// </summary>
+public sealed class PresetShape
+{
+    public PresetFill Stroke { get; set; } = new() { Color = "#FFFFFF", Opacity = 0.6 };
+    public PresetFill Fill { get; set; } = new() { Color = "#FFFFFF", Opacity = 0.15 };
+    public double Thickness { get; set; } = 2;
+}
 
 public sealed class PresetGauge
 {

@@ -49,6 +49,20 @@ public enum DesktopWidgetKind
     /// reference size — so a widget saved as one opens exactly as large as it was.
     /// </summary>
     BarChart,
+
+    /// <summary>A vector figure the preset paints — a line, an ellipse (docs/cores-e-formas, phase 2). No panel: the
+    /// figure is all there is, the way a separator line or a logo sits on a card.</summary>
+    Shape,
+}
+
+/// <summary>What a Shape draws. Persisted by name, so forms are added at the end.</summary>
+public enum ShapeForm
+{
+    /// <summary>A line along the longer side of the box, through its middle: a separator. Turned, it leans.</summary>
+    Line,
+
+    /// <summary>An ellipse filling the box — a circle in a square one.</summary>
+    Ellipse,
 }
 
 /// <summary>
@@ -325,6 +339,9 @@ public class DesktopWidgetDefinition
     /// <summary>Which way a bars widget runs. Meaningless to every other kind, which is why the catalogue
     /// declares who can be asked.</summary>
     public BarDirection BarDirection { get; set; } = BarDirection.Vertical;
+
+    /// <summary>What a Shape draws. What is on screen, so the widget's — the preset only paints it.</summary>
+    public ShapeForm Form { get; set; } = ShapeForm.Line;
 
     /// <summary>
     /// How far a widget's figure is turned, in degrees clockwise — a dial's arc, a clock's rings, a chart's plot, the

@@ -2709,6 +2709,7 @@ public sealed class DesktopWidgetService
         if (piece is IUnitStyle unit) unit.ShowUnit = definition.ShowUnit;
         if (piece is IOrientedBars bars) bars.Direction = definition.BarDirection;
         if (piece is ITurnedFigure turned) turned.Angle = definition.Angle;
+        if (piece is IShapeForm form) form.Form = definition.Form;
         if (piece is IHideableValue hideable) hideable.ShowValue = definition.ShowValue;
 
         if (piece is IChartStyle chart)
@@ -2783,6 +2784,15 @@ public sealed class DesktopWidgetService
         border.BorderThickness = new Thickness(preset.Border.Thickness * scale);
         border.CornerRadius = new CornerRadius(preset.Border.CornerRadius * scale);
         border.Padding = new Thickness(preset.Border.Padding * scale);
+
+        // A kind with no panel: the figure alone. Transparent rather than nothing, so its whole box can still be
+        // chosen and dragged in edit mode, as every widget's is.
+        if (!WidgetCatalog.For(definition.Kind).Framed)
+        {
+            border.Background = Brushes.Transparent;
+            border.BorderThickness = new Thickness(0);
+            border.Padding = new Thickness(0);
+        }
         border.Width = definition.Width;
         border.Height = definition.Height;
 
@@ -2938,6 +2948,13 @@ public sealed class DesktopWidgetService
             limitStyle.LimitBrush = PaintBrush.First(preset.Title.Color, preset.Title.Opacity * 0.5);
 
         if (piece is ITextStyle text) text.Align = preset.Value.Align;
+
+        if (piece is IShapeStyle shape)
+        {
+            shape.Stroke = PaintBrush.From(preset.Shape.Stroke.Color, preset.Shape.Stroke.Opacity);
+            shape.Fill = PaintBrush.From(preset.Shape.Fill.Color, preset.Shape.Fill.Opacity);
+            shape.Thickness = preset.Shape.Thickness * scale;
+        }
 
         // And the sizes the piece fixes in its own drawing, which only the piece knows.
         if (piece is IScaledFigure figure) figure.FigureScale = scale;

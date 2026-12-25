@@ -107,6 +107,8 @@ public sealed class PresetImportProperties
     [InlineData("""{"id":"x","ramps":null}""")]                                     // no ramps, said as null
     [InlineData("""{"id":"x","ramps":{"primary":null}}""")]                        // a ramp written as null
     [InlineData("""{"id":"x","ramps":{"primary":{},"Primary":{"normal":"#FFF"}}}""")] // one name, two spellings
+    [InlineData("""{"id":"x","shape":null}""")]                                     // the shape's paint, said as null
+    [InlineData("""{"id":"x","shape":{"stroke":null,"fill":null}}""")]              // its outline and fill
     public void Known_hostile_files_import_drawable(string json)
     {
         var preset = Import(json);
@@ -176,5 +178,6 @@ public sealed class PresetImportProperties
         && p.Background is not null && p.Border is not null && p.Line is not null && p.Bar is not null
         && p.Number is not null && p.Title is { Background: not null, Border: not null } && p.Value is not null
         && p.Gauge is { Track: not null }
+        && p.Shape is { Stroke: not null, Fill: not null }
         && p.RampFor(null, 0) is not null;
 }

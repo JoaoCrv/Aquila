@@ -1007,6 +1007,16 @@
                             </ui:CardControl>
                         </StackPanel>
 
+                        <!-- A Shape's one option of its own: which figure it draws. How it is painted is the preset's. -->
+                        <StackPanel Margin="0,0,0,16"
+                                    Visibility="{Binding ViewModel.ShowsShape, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Shape" Style="{StaticResource Section}"/>
+                            <ui:CardControl Style="{StaticResource Row}" Header="Draws" Icon="{ui:SymbolIcon Shapes24}">
+                                <ComboBox MinWidth="160" ItemsSource="{Binding ViewModel.ShapeForms}"
+                                          SelectedItem="{Binding ViewModel.ShapeForm}"/>
+                            </ui:CardControl>
+                        </StackPanel>
+
                         <!-- First of the kind's options, because it is about the shape the widget takes:
                              having picked bars, the next thing to say is which way they run — then where their
                              words go, and what they draw besides their readings (docs/widget-barras). -->
@@ -1583,7 +1593,8 @@
                             <TextBlock Text="{Binding ViewModel.PresetReach}" FontSize="12" TextWrapping="Wrap"/>
                         </DockPanel>
                     </Grid>
-                    <ui:CardExpander Icon="{ui:SymbolIcon SquareHint24}">
+                    <ui:CardExpander Icon="{ui:SymbolIcon SquareHint24}"
+                                     Visibility="{Binding ViewModel.ShowsPanel, Converter={StaticResource BoolToVisibility}}">
                         <ui:CardExpander.Header>
                             <TextBlock Text="Panel" FontWeight="SemiBold"/>
                         </ui:CardExpander.Header>
@@ -1774,6 +1785,36 @@
                         </StackPanel>
                     </ui:CardExpander>
 
+                    <!-- A Shape's paint: an outline and a fill, each a colour or a gradient, and how thick the outline is. -->
+                    <ui:CardExpander Icon="{ui:SymbolIcon Shapes24}"
+                                     Visibility="{Binding ViewModel.ShowsShape, Converter={StaticResource BoolToVisibility}}">
+                        <ui:CardExpander.Header>
+                            <TextBlock Text="Shape" FontWeight="SemiBold"/>
+                        </ui:CardExpander.Header>
+
+                        <StackPanel>
+                            <HeaderedContentControl Style="{StaticResource Line}" Header="Outline" BorderThickness="0">
+                                <StackPanel Orientation="Horizontal">
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.ShapeStrokeColor, Mode=TwoWay}"
+                                                         Swatches="{Binding ViewModel.Swatches}"/>
+                                    <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
+                                                          Value="{Binding ViewModel.ShapeStrokeOpacity}"/>
+                                </StackPanel>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource Line}" Header="Outline thickness">
+                                <controls:SliderField Minimum="0" Maximum="20" Step="0.5" Format="{}{0:0.#} px"
+                                                      Value="{Binding ViewModel.ShapeThickness}"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource Line}" Header="Fill">
+                                <StackPanel Orientation="Horizontal">
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.ShapeFillColor, Mode=TwoWay}"
+                                                         Swatches="{Binding ViewModel.Swatches}"/>
+                                    <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
+                                                          Value="{Binding ViewModel.ShapeFillOpacity}"/>
+                                </StackPanel>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </ui:CardExpander>
 
                     <ui:CardExpander Icon="{ui:SymbolIcon DataLine24}"
                                          Visibility="{Binding ViewModel.ShowsLine, Converter={StaticResource BoolToVisibility}}">

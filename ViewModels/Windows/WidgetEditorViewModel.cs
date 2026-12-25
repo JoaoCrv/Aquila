@@ -637,7 +637,7 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
                 // A gradient offers the colours of its stops: a swatch is one colour.
                 foreach (var part in new[] { preset.Background.Color, preset.Border.Color, preset.Title.Color,
                              preset.Title.Background.Color, preset.Title.Border.Color, preset.Value.Color,
-                             preset.Gauge.Track.Color })
+                             preset.Gauge.Track.Color, preset.Shape.Stroke.Color, preset.Shape.Fill.Color })
                     offered.AddRange(Paint.Read(part)?.Stops.Select(s => (s.Colour with { A = 255 }).Hex) ?? [part]);
             }
 
@@ -701,6 +701,12 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
 
     public bool ShowsLine => SelectedKind?.HasLine == true;
     public bool ShowsBar => SelectedKind?.HasBar == true;
+
+    /// <summary>Whether this kind draws a form — the Shape — and so has a form to choose and a shape section to paint it.</summary>
+    public bool ShowsShape => SelectedKind?.HasForm == true;
+
+    /// <summary>Whether this kind sits in a panel, and so whether the panel's settings reach it.</summary>
+    public bool ShowsPanel => SelectedKind?.Framed != false;
 
     /// <summary>Whether the bar section applies — to a meter and to Bars, and to a list or a Number drawing a bar under
     /// a line of text, which takes two thirds of the section's thickness and corners. Only the bar kinds have a layout:
@@ -915,6 +921,20 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     partial void OnTrackColorChanged(string value) => Dress();
     partial void OnTrackOpacityChanged(double value) => Dress();
 
+    // --- Shape ---
+
+    [ObservableProperty] private string _shapeStrokeColor = "#FFFFFF";
+    [ObservableProperty] private double _shapeStrokeOpacity = 60;
+    [ObservableProperty] private string _shapeFillColor = "#FFFFFF";
+    [ObservableProperty] private double _shapeFillOpacity = 15;
+    [ObservableProperty] private double _shapeThickness = 2;
+
+    partial void OnShapeStrokeColorChanged(string value) => Dress();
+    partial void OnShapeStrokeOpacityChanged(double value) => Dress();
+    partial void OnShapeFillColorChanged(string value) => Dress();
+    partial void OnShapeFillOpacityChanged(double value) => Dress();
+    partial void OnShapeThicknessChanged(double value) => Dress();
+
     // --- Line ---
 
     [ObservableProperty] private double _lineThickness = 1.5;
@@ -993,6 +1013,13 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     [ObservableProperty] private bool _unitShown = true;
     [ObservableProperty] private BarDirection _barDirection = BarDirection.Vertical;
 
+    /// <summary>What a Shape draws.</summary>
+    [ObservableProperty] private ShapeForm _shapeForm = ShapeForm.Line;
+
+    public IReadOnlyList<ShapeForm> ShapeForms { get; } = Enum.GetValues<ShapeForm>();
+
+    partial void OnShapeFormChanged(ShapeForm value) => Apply();
+
     public IReadOnlyList<TitlePlacement> Placements { get; } = Enum.GetValues<TitlePlacement>();
     public IReadOnlyList<TextWeight> Weights { get; } = Enum.GetValues<TextWeight>();
     public IReadOnlyList<TextAlign> Alignments { get; } = Enum.GetValues<TextAlign>();
@@ -1050,6 +1077,11 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
             Sweep = preset.Gauge.Sweep;
             TrackColor = preset.Gauge.Track.Color;
             TrackOpacity = preset.Gauge.Track.Opacity * 100;
+            ShapeStrokeColor = preset.Shape.Stroke.Color;
+            ShapeStrokeOpacity = preset.Shape.Stroke.Opacity * 100;
+            ShapeFillColor = preset.Shape.Fill.Color;
+            ShapeFillOpacity = preset.Shape.Fill.Opacity * 100;
+            ShapeThickness = preset.Shape.Thickness;
 
             LineThickness = preset.Line.Thickness;
             LineFill = preset.Line.Fill;
@@ -1125,6 +1157,11 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
         preset.Gauge.Sweep = Sweep;
         preset.Gauge.Track.Color = TrackColor;
         preset.Gauge.Track.Opacity = TrackOpacity / 100;
+        preset.Shape.Stroke.Color = ShapeStrokeColor;
+        preset.Shape.Stroke.Opacity = ShapeStrokeOpacity / 100;
+        preset.Shape.Fill.Color = ShapeFillColor;
+        preset.Shape.Fill.Opacity = ShapeFillOpacity / 100;
+        preset.Shape.Thickness = ShapeThickness;
 
         preset.Line.Thickness = LineThickness;
         preset.Line.Fill = LineFill;
@@ -2001,6 +2038,7 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
         _target.ShowValue = ValueShown;
         _target.ShowUnit = UnitShown;
         _target.BarDirection = BarDirection;
+        _target.Form = ShapeForm;
         _target.Angle = FigureAngle;
         _target.Image = Image;
         _target.ImageFit = SelectedImageFit;
@@ -2345,6 +2383,7 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
         ValueShown = source.ShowValue;
         UnitShown = source.ShowUnit;
         BarDirection = source.BarDirection;
+        ShapeForm = source.Form;
         FigureAngle = source.Angle;
         Image = source.Image;
         SelectedImageFit = source.ImageFit;
