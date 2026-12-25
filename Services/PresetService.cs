@@ -246,7 +246,7 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
 
         // A reading at rest, which is what an unjudged value shows.
         resources["Aquila.Scheme.Accent"] = HexBrush.From(primary.Normal);
-        resources["Aquila.Scheme.Track"] = HexBrush.From(preset.Gauge.Track.Color, preset.Gauge.Track.Opacity);
+        resources["Aquila.Scheme.Track"] = PaintBrush.From(preset.Gauge.Track.Color, preset.Gauge.Track.Opacity);
     }
 
     /// <summary>The locked presets edited in this session — the ones whose changes have nowhere to go

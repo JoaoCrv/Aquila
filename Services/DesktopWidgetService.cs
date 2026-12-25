@@ -2773,13 +2773,13 @@ public sealed class DesktopWidgetService
     private static void Frame(Border border, DesktopWidgetDefinition definition, Preset preset, double scale)
     {
         // A Backdrop's picture lies over the preset's colour, inside the outline: the background is what WPF draws there.
-        var colour = HexBrush.From(preset.Background.Color, preset.Background.Opacity);
+        var colour = PaintBrush.From(preset.Background.Color, preset.Background.Opacity);
         var inside = Math.Max(0, preset.Border.Thickness * scale * 2);
         var box = new Size(Math.Max(0, definition.Width - inside), Math.Max(0, definition.Height - inside));
         border.Background = PictureFor(border, definition, box) is { } picture
             ? Pictures.Over(colour, picture, box, definition.ImageFit, definition.ImageOpacity)
             : colour;
-        border.BorderBrush = HexBrush.From(preset.Border.Color, preset.Border.Opacity);
+        border.BorderBrush = PaintBrush.From(preset.Border.Color, preset.Border.Opacity);
         border.BorderThickness = new Thickness(preset.Border.Thickness * scale);
         border.CornerRadius = new CornerRadius(preset.Border.CornerRadius * scale);
         border.Padding = new Thickness(preset.Border.Padding * scale);
@@ -2793,12 +2793,12 @@ public sealed class DesktopWidgetService
         if (border.Child is not LabeledTile tile) return;
 
         tile.Title = definition.Title;
-        tile.TitleBrush = HexBrush.From(preset.Title.Color, 1);
+        tile.TitleBrush = PaintBrush.From(preset.Title.Color, 1);
 
         // Set on the tile so it inherits down to whatever inside does not paint itself — the clock, the
         // words of a caption. Where a reading IS judged, Paint writes the ramp over this, so the colour
         // here only ever shows where nothing has an opinion about the number.
-        tile.Foreground = HexBrush.From(preset.Value.Color, 1);
+        tile.Foreground = PaintBrush.From(preset.Value.Color, 1);
 
         tile.TitleFont = preset.Title.FontFamily;
         tile.TitleWeight = preset.Title.Weight;
@@ -2807,8 +2807,8 @@ public sealed class DesktopWidgetService
         tile.TitleAlign = preset.Title.Align;
         tile.TitlePlacement = preset.Title.Placement;
         tile.Box(
-            HexBrush.From(preset.Title.Background.Color, preset.Title.Background.Opacity),
-            HexBrush.From(preset.Title.Border.Color, preset.Title.Border.Opacity),
+            PaintBrush.From(preset.Title.Background.Color, preset.Title.Background.Opacity),
+            PaintBrush.From(preset.Title.Border.Color, preset.Title.Border.Opacity),
             preset.Title.Border.Thickness, preset.Title.Border.CornerRadius, preset.Title.Border.Padding,
             preset.Title.Gap);
 
@@ -2889,7 +2889,7 @@ public sealed class DesktopWidgetService
         {
             arc.ArcThickness = preset.Gauge.Thickness * scale;
             arc.ArcCorner = preset.Gauge.Corner * scale;
-            arc.TrackBrush = HexBrush.From(preset.Gauge.Track.Color, preset.Gauge.Track.Opacity);
+            arc.TrackBrush = PaintBrush.From(preset.Gauge.Track.Color, preset.Gauge.Track.Opacity);
         }
 
         if (piece is IGaugeStyle dial) dial.Sweep = preset.Gauge.Sweep;
@@ -2906,7 +2906,7 @@ public sealed class DesktopWidgetService
         // dresses.
         if (piece is IBarStyle bar)
             bar.BarLook = new BarLook(preset.Bar.Thickness * scale, preset.Bar.Corner * scale,
-                HexBrush.From(preset.Gauge.Track.Color, preset.Gauge.Track.Opacity),
+                PaintBrush.From(preset.Gauge.Track.Color, preset.Gauge.Track.Opacity),
                 preset.Bar.Block * scale, preset.Bar.BlockGap * scale, preset.Bar.Fill == BarShade.Gradient);
 
         // The Number's unit, and the notes that comment on its reading — in the title's colour and at its size, since
@@ -2919,7 +2919,7 @@ public sealed class DesktopWidgetService
 
         if (piece is INoteStyle note)
         {
-            note.NoteBrush = HexBrush.From(preset.Title.Color, preset.Title.Opacity);
+            note.NoteBrush = PaintBrush.From(preset.Title.Color, preset.Title.Opacity);
             note.NoteSize = preset.Title.Size * scale;
         }
 
@@ -2927,7 +2927,7 @@ public sealed class DesktopWidgetService
         // a number; and a legend names its readings in the title's face.
         if (piece is IPlotTextStyle plotText)
         {
-            plotText.HaloBrush = HexBrush.From(preset.Background.Color, preset.Background.Opacity);
+            plotText.HaloBrush = PaintBrush.First(preset.Background.Color, preset.Background.Opacity);
             plotText.TitleFont = preset.Title.FontFamily;
             plotText.TitleWeight = preset.Title.Weight;
         }
@@ -2935,7 +2935,7 @@ public sealed class DesktopWidgetService
         // A chart's limit lines and a bar's limit marks: the title's colour at half its strength, as the Number's marks
         // are — they comment on the reading and must never be read as one.
         if (piece is ILimitStyle limitStyle)
-            limitStyle.LimitBrush = HexBrush.From(preset.Title.Color, preset.Title.Opacity * 0.5);
+            limitStyle.LimitBrush = PaintBrush.First(preset.Title.Color, preset.Title.Opacity * 0.5);
 
         if (piece is ITextStyle text) text.Align = preset.Value.Align;
 

@@ -1591,7 +1591,7 @@
                         <StackPanel>
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Background" BorderThickness="0">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:ColorField Color="{Binding ViewModel.BackgroundColor, Mode=TwoWay}"
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.BackgroundColor, Mode=TwoWay}"
                                                          Swatches="{Binding ViewModel.Swatches}"/>
                                     <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
                                                           Value="{Binding ViewModel.BackgroundOpacity}"/>
@@ -1599,7 +1599,7 @@
                             </HeaderedContentControl>
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Border">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:ColorField Color="{Binding ViewModel.BorderColor, Mode=TwoWay}"
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.BorderColor, Mode=TwoWay}"
                                                          Swatches="{Binding ViewModel.Swatches}"/>
                                     <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
                                                           Value="{Binding ViewModel.BorderOpacity}"/>
@@ -1765,7 +1765,7 @@
                             </HeaderedContentControl>
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Track">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:ColorField Color="{Binding ViewModel.TrackColor, Mode=TwoWay}"
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.TrackColor, Mode=TwoWay}"
                                                          Swatches="{Binding ViewModel.Swatches}"/>
                                     <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
                                                           Value="{Binding ViewModel.TrackOpacity}"/>
@@ -1886,7 +1886,7 @@
                         <StackPanel>
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Colour" BorderThickness="0">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:ColorField Color="{Binding ViewModel.TitleColor, Mode=TwoWay}"
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.TitleColor, Mode=TwoWay}"
                                                          Swatches="{Binding ViewModel.Swatches}"/>
                                     <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
                                                           Value="{Binding ViewModel.TitleOpacity}"/>
@@ -1936,7 +1936,7 @@
                             <TextBlock Text="Box" Style="{StaticResource Section}" Margin="0,16,0,4"/>
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Background" BorderThickness="0">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:ColorField Color="{Binding ViewModel.TitleBackgroundColor, Mode=TwoWay}"
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.TitleBackgroundColor, Mode=TwoWay}"
                                                          Swatches="{Binding ViewModel.Swatches}"/>
                                     <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
                                                           Value="{Binding ViewModel.TitleBackgroundOpacity}"/>
@@ -1944,7 +1944,7 @@
                             </HeaderedContentControl>
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Border">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:ColorField Color="{Binding ViewModel.TitleBorderColor, Mode=TwoWay}"
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.TitleBorderColor, Mode=TwoWay}"
                                                          Swatches="{Binding ViewModel.Swatches}"/>
                                     <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
                                                           Value="{Binding ViewModel.TitleBorderOpacity}"/>
@@ -1992,7 +1992,7 @@
                                                    Text="Shows where nothing is judging the number — a clock, a caption. A reading with a sensor behind it takes its ramp's colour instead."/>
                                     </StackPanel>
                                 </HeaderedContentControl.Header>
-                                <controls:ColorField Color="{Binding ViewModel.ValueColor, Mode=TwoWay}"
+                                <controls:ColorField Gradients="True" Color="{Binding ViewModel.ValueColor, Mode=TwoWay}"
                                                      Swatches="{Binding ViewModel.Swatches}"/>
                             </HeaderedContentControl>
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Typeface">

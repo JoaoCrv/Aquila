@@ -3,7 +3,45 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              mc:Ignorable="d"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:Aquila.Controls">
+
+    <UserControl.Resources>
+        <!-- One choice of two, as the editor's segments are: a solid colour or a gradient, linear or radial. -->
+        <Style x:Key="Mode" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Face" Margin="0,0,4,0" CornerRadius="4" BorderThickness="1"
+                                Background="Transparent" BorderBrush="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Face" Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Face" Property="Background" Value="{DynamicResource ToggleButtonBackgroundChecked}"/>
+                                <Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Aquila.Chrome.Accent}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource ToggleButtonForegroundChecked}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Squares under a gradient, so a stop that fades shows as a fade rather than as the background. -->
+        <DrawingBrush x:Key="Checker" TileMode="Tile" Viewport="0,0,8,8" ViewportUnits="Absolute">
+            <DrawingBrush.Drawing>
+                <GeometryDrawing Brush="#40808080" Geometry="M0,0 H1 V1 H0 Z M1,1 H2 V2 H1 Z"/>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+    </UserControl.Resources>
 
     <Grid>
         <!-- The closed state is the colour itself. Nothing else is needed to say "this is a colour and you
@@ -21,6 +59,38 @@
                     Background="{DynamicResource ApplicationBackgroundBrush}"
                     BorderBrush="{DynamicResource ControlElevationBorderBrush}">
                 <StackPanel Width="212">
+
+                    <!-- Solid or gradient, only where a gradient may go: the parts of a panel, never a ramp's states. -->
+                    <UniformGrid x:Name="Modes" Rows="1" Margin="0,0,-4,10" Visibility="Collapsed">
+                        <ToggleButton x:Name="SolidMode" Content="Solid" Style="{StaticResource Mode}" Click="OnSolid"/>
+                        <ToggleButton x:Name="GradientMode" Content="Gradient" Style="{StaticResource Mode}" Click="OnGradient"/>
+                    </UniformGrid>
+
+                    <!-- The gradient left to right whatever its angle, its stops beneath it. A click on it adds a stop
+                         there; a stop is chosen by a click and moved by a drag, and the field below edits the chosen one. -->
+                    <StackPanel x:Name="GradientPart" Margin="0,0,0,10" Visibility="Collapsed">
+                        <Grid Height="20" Cursor="Hand" MouseLeftButtonDown="OnStripDown">
+                            <Border CornerRadius="4" Background="{StaticResource Checker}"/>
+                            <Border x:Name="Strip" CornerRadius="4" BorderThickness="1"
+                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+                        </Grid>
+                        <Canvas x:Name="Handles" Height="16" Margin="0,3,0,0"
+                                MouseMove="OnHandlesMove" MouseLeftButtonUp="OnHandlesUp"/>
+                        <DockPanel Margin="0,8,0,0">
+                            <Button x:Name="RemoveStop" DockPanel.Dock="Right" Content="Remove" FontSize="12"
+                                    Padding="8,3" ToolTip="Remove the chosen stop" Click="OnRemoveStop"/>
+                            <UniformGrid Rows="1" Width="132" HorizontalAlignment="Left">
+                                <ToggleButton x:Name="LinearMode" Content="Linear" Style="{StaticResource Mode}" Click="OnLinear"/>
+                                <ToggleButton x:Name="RadialMode" Content="Radial" Style="{StaticResource Mode}" Click="OnRadial"/>
+                            </UniformGrid>
+                        </DockPanel>
+                        <TextBlock x:Name="AngleLabel" Text="Angle" FontSize="12" Opacity="0.7" Margin="0,8,0,2"/>
+                        <local:SliderField x:Name="AngleField" Minimum="0" Maximum="360" Step="5"
+                                           Format="{}{0:F0}°" Slid="OnAngle"/>
+                        <TextBlock Text="Opacity of this stop" FontSize="12" Opacity="0.7" Margin="0,8,0,2"/>
+                        <local:SliderField x:Name="StopOpacity" Minimum="0" Maximum="100" Step="1"
+                                           Format="{}{0:F0}%" Slid="OnStopOpacity"/>
+                    </StackPanel>
 
                     <!-- Saturation across, brightness down, over the chosen hue. Three stacked brushes and
                          no drawing code: white-to-hue, then transparent-to-black on top of it. -->

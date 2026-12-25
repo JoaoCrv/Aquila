@@ -634,12 +634,11 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
                 foreach (var ramp in preset.Ramps.Values)
                     offered.AddRange([ramp.Normal, ramp.Elevated, ramp.Alert, ramp.Critical]);
 
-                offered.Add(preset.Background.Color);
-                offered.Add(preset.Border.Color);
-                offered.Add(preset.Title.Color);
-                offered.Add(preset.Title.Background.Color);
-                offered.Add(preset.Title.Border.Color);
-                offered.Add(preset.Value.Color);
+                // A gradient offers the colours of its stops: a swatch is one colour.
+                foreach (var part in new[] { preset.Background.Color, preset.Border.Color, preset.Title.Color,
+                             preset.Title.Background.Color, preset.Title.Border.Color, preset.Value.Color,
+                             preset.Gauge.Track.Color })
+                    offered.AddRange(Paint.Read(part)?.Stops.Select(s => (s.Colour with { A = 255 }).Hex) ?? [part]);
             }
 
             offered.AddRange(Neutrals);
