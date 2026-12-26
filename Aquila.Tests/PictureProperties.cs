@@ -22,7 +22,7 @@ public sealed class PictureProperties
         Gen.Elements("photo", "a b", "..", ".", "", "C:", "C:\\", "\\\\server\\share\\", "..\\", "../", "dir/", ":stream",
                 "CON", " ", "é")
             .ArrayOf()
-            .SelectMany(parts => Gen.Elements(".png", ".jpg", ".JPEG", ".gif", "", ".png.exe", ".png ", ".png:x")
+            .SelectMany(parts => Gen.Elements(".png", ".jpg", ".JPEG", ".svg", ".gif", "", ".png.exe", ".svg.exe", ".png ", ".png:x")
                 .Select(extension => string.Concat(parts) + extension));
 
     [Property(MaxTest = 1000)]
@@ -38,6 +38,7 @@ public sealed class PictureProperties
     [InlineData("photo.png")]
     [InlineData("a b.JPG")]
     [InlineData("x.jpeg")]
+    [InlineData("logo.SVG")]
     public void A_plain_picture_name_is_accepted(string name) => Assert.True(Pictures.IsName(name));
 
     [Theory]

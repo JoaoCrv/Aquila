@@ -50,7 +50,7 @@ public enum DesktopWidgetKind
     /// </summary>
     BarChart,
 
-    /// <summary>A vector figure the preset paints — a line, an ellipse (docs/cores-e-formas, phase 2). No panel: the
+    /// <summary>A vector figure the preset paints — a line, an ellipse, an SVG (docs/cores-e-formas, phase 2). No panel: the
     /// figure is all there is, the way a separator line or a logo sits on a card.</summary>
     Shape,
 }
@@ -63,6 +63,10 @@ public enum ShapeForm
 
     /// <summary>An ellipse filling the box — a circle in a square one.</summary>
     Ellipse,
+
+    /// <summary>A drawing read from an SVG in assets (the widget's <see cref="DesktopWidgetDefinition.Image"/>), whole
+    /// inside the box: a logo, an icon.</summary>
+    Drawing,
 }
 
 /// <summary>

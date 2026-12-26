@@ -46,6 +46,32 @@ public static class PaintBrush
         return brush;
     }
 
+    /// <summary>The brush laid once over <paramref name="box"/> rather than over each shape it fills: a gradient runs
+    /// across a whole drawing instead of starting again in every letter of a logo. A plain colour is itself.</summary>
+    public static Brush Across(Brush brush, Rect box)
+    {
+        Point At(Point p) => new(box.X + p.X * box.Width, box.Y + p.Y * box.Height);
+
+        GradientBrush? laid = brush switch
+        {
+            LinearGradientBrush linear => new LinearGradientBrush(linear.GradientStops, At(linear.StartPoint),
+                At(linear.EndPoint)),
+            RadialGradientBrush radial => new RadialGradientBrush(radial.GradientStops)
+            {
+                Center = At(radial.Center),
+                GradientOrigin = At(radial.GradientOrigin),
+                RadiusX = radial.RadiusX * box.Width,
+                RadiusY = radial.RadiusY * box.Height,
+            },
+            _ => null,
+        };
+        if (laid is null) return brush;
+
+        laid.MappingMode = BrushMappingMode.Absolute;
+        laid.Freeze();
+        return laid;
+    }
+
     /// <summary>
     /// CSS's angle in the box: the gradient runs through the middle, and long enough that its ends reach the corners —
     /// half of |sin| + |cos| each way, in a box a unit wide. The box is the one the brush fills, stretched, so a

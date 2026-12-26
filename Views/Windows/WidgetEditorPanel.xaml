@@ -755,7 +755,7 @@
                                 <ui:Button DockPanel.Dock="Right" Margin="6,0,0,0" Icon="{ui:SymbolIcon ImageOff24}"
                                            ToolTip="Remove the image" AutomationProperties.Name="Remove the image"
                                            Command="{Binding ViewModel.RemoveImageCommand}"
-                                           Visibility="{Binding ViewModel.HasImage, Converter={StaticResource BoolToVisibility}}"/>
+                                           Visibility="{Binding ViewModel.HasFile, Converter={StaticResource BoolToVisibility}}"/>
                                 <ui:Button DockPanel.Dock="Right" Margin="8,0,0,0" Icon="{ui:SymbolIcon ImageAdd24}"
                                            Content="Choose…" Click="OnChooseImage"/>
                                 <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
@@ -1007,13 +1007,31 @@
                             </ui:CardControl>
                         </StackPanel>
 
-                        <!-- A Shape's one option of its own: which figure it draws. How it is painted is the preset's. -->
+                        <!-- A Shape's options of its own: which figure it draws, and the SVG when it draws one — beside
+                             the choice that asks for it. How it is painted is the preset's. -->
                         <StackPanel Margin="0,0,0,16"
                                     Visibility="{Binding ViewModel.ShowsShape, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Text="Shape" Style="{StaticResource Section}"/>
                             <ui:CardControl Style="{StaticResource Row}" Header="Draws" Icon="{ui:SymbolIcon Shapes24}">
                                 <ComboBox MinWidth="160" ItemsSource="{Binding ViewModel.ShapeForms}"
                                           SelectedItem="{Binding ViewModel.ShapeForm}"/>
+                            </ui:CardControl>
+                            <ui:CardControl Style="{StaticResource Row}" Icon="{ui:SymbolIcon Document24}"
+                                            Visibility="{Binding ViewModel.ShowsDrawing, Converter={StaticResource BoolToVisibility}}">
+                                <ui:CardControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="SVG file"/>
+                                        <TextBlock Style="{StaticResource SettingHint}" TextTrimming="CharacterEllipsis"
+                                                   Text="{Binding ViewModel.ImageLabel}" ToolTip="{Binding ViewModel.ImageLabel}"/>
+                                    </StackPanel>
+                                </ui:CardControl.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Content="Choose…" Click="OnChooseImage"/>
+                                    <ui:Button Margin="6,0,0,0" Icon="{ui:SymbolIcon Delete24}"
+                                               ToolTip="Remove the drawing" AutomationProperties.Name="Remove the drawing"
+                                               Command="{Binding ViewModel.RemoveImageCommand}"
+                                               Visibility="{Binding ViewModel.HasFile, Converter={StaticResource BoolToVisibility}}"/>
+                                </StackPanel>
                             </ui:CardControl>
                         </StackPanel>
 

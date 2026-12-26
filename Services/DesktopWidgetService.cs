@@ -2709,7 +2709,14 @@ public sealed class DesktopWidgetService
         if (piece is IUnitStyle unit) unit.ShowUnit = definition.ShowUnit;
         if (piece is IOrientedBars bars) bars.Direction = definition.BarDirection;
         if (piece is ITurnedFigure turned) turned.Angle = definition.Angle;
-        if (piece is IShapeForm form) form.Form = definition.Form;
+        if (piece is IShapeForm shape)
+        {
+            shape.Form = definition.Form;
+
+            // Read only when it names another file: a drag re-dresses at every step.
+            var file = definition.Form == ShapeForm.Drawing ? definition.Image : "";
+            if (shape.Drawing.File != file) shape.Drawing = (file, Pictures.Drawing(file));
+        }
         if (piece is IHideableValue hideable) hideable.ShowValue = definition.ShowValue;
 
         if (piece is IChartStyle chart)

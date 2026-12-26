@@ -1014,7 +1014,13 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     [ObservableProperty] private BarDirection _barDirection = BarDirection.Vertical;
 
     /// <summary>What a Shape draws.</summary>
-    [ObservableProperty] private ShapeForm _shapeForm = ShapeForm.Line;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsDrawing))]
+    private ShapeForm _shapeForm = ShapeForm.Line;
+
+    /// <summary>A Shape drawing an SVG: its file is chosen beside the choice, kept in <see cref="Image"/> as a
+    /// Backdrop's picture is.</summary>
+    public bool ShowsDrawing => ShowsShape && ShapeForm == ShapeForm.Drawing;
 
     public IReadOnlyList<ShapeForm> ShapeForms { get; } = Enum.GetValues<ShapeForm>();
 
@@ -1774,7 +1780,7 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
 
     /// <summary>The picture's file name in assets, or empty.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasImage), nameof(ImageLabel))]
+    [NotifyPropertyChangedFor(nameof(HasImage), nameof(HasFile), nameof(ImageLabel))]
     private string _image = string.Empty;
 
     partial void OnImageChanged(string value) => Apply();
@@ -1794,6 +1800,9 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
 
     /// <summary>Whether there is a picture to fit: the Customize section shows only then.</summary>
     public bool HasImage => ShowsImage && Image.Length > 0;
+
+    /// <summary>Whether a file is named at all, picture or drawing: what Remove needs.</summary>
+    public bool HasFile => Image.Length > 0;
 
     /// <summary>What the Image field says: none, the file's name, or that the file is not in assets.</summary>
     public string ImageLabel =>
