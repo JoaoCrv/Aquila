@@ -53,6 +53,10 @@ public enum DesktopWidgetKind
     /// <summary>A vector figure the preset paints — a line, an ellipse, an SVG (docs/cores-e-formas, phase 2). No panel: the
     /// figure is all there is, the way a separator line or a logo sits on a card.</summary>
     Shape,
+
+    /// <summary>A PNG or JPG of the user's (docs/cores-e-formas, phase 2c) — a bitmap, where a Shape is a vector. No
+    /// panel; in its own colours or painted in the preset's.</summary>
+    Picture,
 }
 
 /// <summary>What a Shape draws. Persisted by name, so forms are added at the end.</summary>
@@ -229,8 +233,8 @@ public enum BarLayout
     Above,
 }
 
-/// <summary>How a Backdrop's picture meets its box, in the words Windows uses for a wallpaper. Persisted by name.
-/// </summary>
+/// <summary>How a Backdrop's or a Picture's picture meets its box, in the words Windows uses for a wallpaper. Persisted
+/// by name.</summary>
 public enum ImageFit
 {
     /// <summary>Covers the box, cut at the long sides.</summary>
@@ -357,15 +361,21 @@ public class DesktopWidgetDefinition
 
     public string Text { get; set; } = string.Empty;
 
-    /// <summary>A Backdrop's picture: a file name in <c>Documents\Aquila\assets</c>, never a path, so a page copied to
-    /// another computer with its assets finds it, and nothing a page says can point elsewhere. Empty when absent.
-    /// </summary>
+    /// <summary>A Backdrop's or a Picture's picture, or a Shape's drawing: a file name in <c>Documents\Aquila\assets</c>,
+    /// never a path, so a page copied to another computer with its assets finds it, and nothing a page says can point
+    /// elsewhere. Empty when absent.</summary>
     public string Image { get; set; } = string.Empty;
 
     public ImageFit ImageFit { get; set; }
 
-    /// <summary>Over the preset's colour, which shows through it.</summary>
+    /// <summary>How much of what is behind shows through the picture — on a Backdrop, the preset's colour.</summary>
     public double ImageOpacity { get; set; } = 1;
+
+    /// <summary>A Picture painted in the preset's value colour, at each pixel's lightness, its transparency kept — an icon
+    /// of one colour made any, a photo made shades of it (<see cref="Helpers.Pour"/>). The widget's and not the preset's:
+    /// a preset that painted every picture would turn the photos on the same page into monochromes. False when absent.
+    /// </summary>
+    public bool ImagePainted { get; set; }
 
     /// <summary>What a Clock widget shows. Which of time or date is content; how big it is drawn is not.</summary>
     public ClockFormat ClockFormat { get; set; } = ClockFormat.Time;

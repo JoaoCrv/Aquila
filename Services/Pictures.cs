@@ -14,7 +14,7 @@ namespace Aquila.Services;
 /// </summary>
 public static class Pictures
 {
-    /// <summary>What a name must end in: a Backdrop's pictures, and a Shape's drawings.</summary>
+    /// <summary>What a name must end in: a Backdrop's or a Picture's pictures, and a Shape's drawings.</summary>
     public static readonly string[] Extensions = [".png", ".jpg", ".jpeg", ".svg"];
 
     /// <summary>A bare file name with a picture's extension: no folder, no drive, no stream, no device — so it can only

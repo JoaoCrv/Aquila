@@ -2717,6 +2717,13 @@ public sealed class DesktopWidgetService
             var file = definition.Form == ShapeForm.Drawing ? definition.Image : "";
             if (shape.Drawing.File != file) shape.Drawing = (file, Pictures.Drawing(file));
         }
+        if (piece is IPictureForm picture && piece is FrameworkElement element)
+        {
+            picture.Picture = PictureFor(element, definition, new Size(definition.Width, definition.Height));
+            picture.Fit = definition.ImageFit;
+            picture.PictureOpacity = definition.ImageOpacity;
+            picture.Painted = definition.ImagePainted;
+        }
         if (piece is IHideableValue hideable) hideable.ShowValue = definition.ShowValue;
 
         if (piece is IChartStyle chart)
@@ -2781,10 +2788,12 @@ public sealed class DesktopWidgetService
     private static void Frame(Border border, DesktopWidgetDefinition definition, Preset preset, double scale)
     {
         // A Backdrop's picture lies over the preset's colour, inside the outline: the background is what WPF draws there.
+        // A Picture has no panel, and draws its own (Content).
+        var kind = WidgetCatalog.For(definition.Kind);
         var colour = PaintBrush.From(preset.Background.Color, preset.Background.Opacity);
         var inside = Math.Max(0, preset.Border.Thickness * scale * 2);
         var box = new Size(Math.Max(0, definition.Width - inside), Math.Max(0, definition.Height - inside));
-        border.Background = PictureFor(border, definition, box) is { } picture
+        border.Background = kind.Framed && PictureFor(border, definition, box) is { } picture
             ? Pictures.Over(colour, picture, box, definition.ImageFit, definition.ImageOpacity)
             : colour;
         border.BorderBrush = PaintBrush.From(preset.Border.Color, preset.Border.Opacity);
@@ -2794,7 +2803,7 @@ public sealed class DesktopWidgetService
 
         // A kind with no panel: the figure alone. Transparent rather than nothing, so its whole box can still be
         // chosen and dragged in edit mode, as every widget's is.
-        if (!WidgetCatalog.For(definition.Kind).Framed)
+        if (!kind.Framed)
         {
             border.Background = Brushes.Transparent;
             border.BorderThickness = new Thickness(0);
@@ -2840,12 +2849,12 @@ public sealed class DesktopWidgetService
     }
 
     /// <summary>
-    /// The widget's picture, read for its box and kept on the element — read again only when it no longer suits:
-    /// another file, or a box that has outgrown it or shrunk to under half of it. A resize re-dresses at every step,
-    /// and reading a photo at each would stall the drag.
+    /// The widget's picture, read for its box and kept on the element that draws it — the Backdrop's border, the
+    /// Picture's piece — read again only when it no longer suits: another file, or a box that has outgrown it or shrunk to
+    /// under half of it. A resize re-dresses at every step, and reading a photo at each would stall the drag.
     /// </summary>
-    private static System.Windows.Media.Imaging.BitmapSource? PictureFor(Border border, DesktopWidgetDefinition definition,
-        Size box)
+    private static System.Windows.Media.Imaging.BitmapSource? PictureFor(FrameworkElement border,
+        DesktopWidgetDefinition definition, Size box)
     {
         // Only a kind that takes one: a Backdrop turned into something else keeps its picture for if it is turned back,
         // but does not draw it.
@@ -2955,6 +2964,8 @@ public sealed class DesktopWidgetService
             limitStyle.LimitBrush = PaintBrush.First(preset.Title.Color, preset.Title.Opacity * 0.5);
 
         if (piece is ITextStyle text) text.Align = preset.Value.Align;
+
+        if (piece is IPictureStyle picture) picture.Paint = PaintBrush.From(preset.Value.Color, 1);
 
         if (piece is IShapeStyle shape)
         {

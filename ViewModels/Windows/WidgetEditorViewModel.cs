@@ -1796,7 +1796,16 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
 
     partial void OnImageOpacityChanged(double value) => Apply();
 
+    /// <summary>A Picture painted in the preset's value colour (docs/cores-e-formas, phase 2c).</summary>
+    [ObservableProperty] private bool _imagePainted;
+
+    partial void OnImagePaintedChanged(bool value) => Apply();
+
     public bool ShowsImage => SelectedKind?.HasImage == true;
+
+    /// <summary>Whether this kind's picture can be painted — the Picture — and so whether the preset view offers the
+    /// colour it is painted in.</summary>
+    public bool ShowsTint => SelectedKind?.Tints == true;
 
     /// <summary>Whether there is a picture to fit: the Customize section shows only then.</summary>
     public bool HasImage => ShowsImage && Image.Length > 0;
@@ -2052,6 +2061,7 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
         _target.Image = Image;
         _target.ImageFit = SelectedImageFit;
         _target.ImageOpacity = ImageOpacity / 100;
+        _target.ImagePainted = ImagePainted;
 
         _target.PointCount = (int)PointCount;
         _target.Scale = SelectedScale;
@@ -2397,6 +2407,7 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
         Image = source.Image;
         SelectedImageFit = source.ImageFit;
         ImageOpacity = source.ImageOpacity * 100;
+        ImagePainted = source.ImagePainted;
 
         PointCount = source.PointCount;
         SelectedScale = source.Scale;
