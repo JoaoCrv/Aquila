@@ -59,8 +59,23 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
         PropertyNameCaseInsensitive = true,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
-        Converters = { new JsonStringEnumConverter() },
+        // A choice is said by its name: a number is read as one whatever it is, and may stand for none of them.
+        Converters = { new JsonStringEnumConverter(allowIntegerValues: false), new DrawableNumber() },
     };
+
+    /// <summary>
+    /// Every number in a preset is a size or an opacity, and a preset is a file anyone can write. WPF throws at one below
+    /// nought or past any screen as the first widget wearing it is drawn, which closes the app — at every start, once
+    /// that widget is saved. So all of them are held, where they are read, to what can be drawn.
+    /// </summary>
+    private sealed class DrawableNumber : JsonConverter<double>
+    {
+        public override double Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+            Math.Clamp(reader.GetDouble(), 0, 1000);
+
+        public override void Write(Utf8JsonWriter writer, double value, JsonSerializerOptions options) =>
+            writer.WriteNumberValue(value);
+    }
 
     private static readonly JsonSerializerOptions _write = new()
     {
@@ -246,7 +261,7 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
 
         // A reading at rest, which is what an unjudged value shows.
         resources["Aquila.Scheme.Accent"] = HexBrush.From(primary.Normal);
-        resources["Aquila.Scheme.Track"] = HexBrush.From(preset.Gauge.Track.Color, preset.Gauge.Track.Opacity);
+        resources["Aquila.Scheme.Track"] = PaintBrush.From(preset.Gauge.Track.Color, preset.Gauge.Track.Opacity);
     }
 
     /// <summary>The locked presets edited in this session — the ones whose changes have nowhere to go
@@ -733,6 +748,8 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
         // dressed in it would have thrown — a preset someone shared, taking the desktop down.
         preset.Background ??= new();
         preset.Border ??= new();
+        preset.Border.Inner ??= new();
+        preset.Border.Glow ??= new();
         preset.Gauge ??= new();
         preset.Gauge.Track ??= new PresetGauge().Track;
         preset.Line ??= new();
@@ -742,6 +759,14 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
         preset.Title.Background ??= new PresetTitle().Background;
         preset.Title.Border ??= new();
         preset.Value ??= new();
+        preset.Shape ??= new();
+        preset.Shape.Stroke ??= new PresetShape().Stroke;
+        preset.Shape.Fill ??= new PresetShape().Fill;
+
+        // And a letter has some size, or WPF will not draw it.
+        preset.Title.Size = Math.Max(1, preset.Title.Size);
+        preset.Value.Size = Math.Max(1, preset.Value.Size);
+        preset.Number.UnitSize = Math.Max(1, preset.Number.UnitSize);
 
         if (preset.Ramps.Count == 0)
         {

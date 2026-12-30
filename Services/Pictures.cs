@@ -8,14 +8,14 @@ namespace Aquila.Services;
 
 /// <summary>
 /// The pictures in <c>Documents\Aquila\assets</c>, named by file: which names are allowed, bringing a chosen file in,
-/// reading one at the size it is drawn, and laying it over a colour. Every rule about a picture's name lives here,
-/// because the name comes from a page file — which someone else may have written — and must never reach outside the
-/// folder.
+/// reading one at the size it is drawn, and laying it over a colour; the drawings a Shape shows (SVG) live there too.
+/// Every rule about a picture's name lives here, because the name comes from a page file — which someone else may have
+/// written — and must never reach outside the folder.
 /// </summary>
 public static class Pictures
 {
-    /// <summary>What the file picker offers, and what a name must end in.</summary>
-    public static readonly string[] Extensions = [".png", ".jpg", ".jpeg"];
+    /// <summary>What a name must end in: a Backdrop's or a Picture's pictures, and a Shape's drawings.</summary>
+    public static readonly string[] Extensions = [".png", ".jpg", ".jpeg", ".svg"];
 
     /// <summary>A bare file name with a picture's extension: no folder, no drive, no stream, no device — so it can only
     /// name a file inside assets.</summary>
@@ -125,6 +125,24 @@ public static class Pictures
         catch (Exception)
         {
             // Gone, unreadable or not a picture: a Backdrop without its picture is still a Backdrop.
+            return null;
+        }
+    }
+
+    /// <summary>A drawing in assets, read for its shapes (<see cref="Svg"/>) — or null when the name is not allowed or
+    /// not an SVG's, or the file is gone, too long or not a drawing.</summary>
+    public static SvgDrawing? Drawing(string name)
+    {
+        if (!IsName(name) || !Path.GetExtension(name).Equals(".svg", StringComparison.OrdinalIgnoreCase)) return null;
+
+        try
+        {
+            var file = new FileInfo(PathOf(name));
+            return file.Length <= 2L * Svg.Longest ? Svg.Read(File.ReadAllText(file.FullName)) : null;
+        }
+        catch (Exception)
+        {
+            // Gone or unreadable: a Shape without its drawing draws nothing, as a Backdrop without its picture does.
             return null;
         }
     }

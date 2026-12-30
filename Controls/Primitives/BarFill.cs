@@ -121,12 +121,16 @@ public class BarFill : FrameworkElement
                 : FrameworkPropertyMetadataOptions.AffectsRender));
 
     /// <summary>No length of its own — it takes the length it is given — and across, the track and the marks' reach; or
-    /// nothing across either, for a look whose thickness is NaN: a bar as thick as it is given.</summary>
+    /// nothing across either, for a look whose thickness is NaN: a bar as thick as it is given. Never more than there is:
+    /// WPF cuts an element that asks for more than its room, and a bar is made narrower instead
+    /// (<see cref="BarGeometry.Track"/>).</summary>
     protected override Size MeasureOverride(Size available)
     {
         var thickness = Look.Thickness;
         var across = double.IsNaN(thickness) ? 0 : Math.Max(0, thickness) + 2 * Math.Max(0, MarkReach);
-        return Orientation == Orientation.Horizontal ? new Size(0, across) : new Size(across, 0);
+        return Orientation == Orientation.Horizontal
+            ? new Size(0, Math.Min(across, available.Height))
+            : new Size(Math.Min(across, available.Width), 0);
     }
 
     private readonly Inks _inks = new();

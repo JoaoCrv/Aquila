@@ -36,14 +36,14 @@ public static class BarGeometry
     ///
     /// Centred rather than at the start, so a bar given more room than it needs — a column of Bars wider than its bar —
     /// sits in the middle of it, and one given exactly its thickness and its marks' reach either side sits between them.
+    /// Given less than its thickness, it is as thick as the room: a narrower bar, whole.
     /// </summary>
     public static Rect Track(Size room, double thickness, Orientation orientation)
     {
         var width = Math.Max(0, room.Width);
         var height = Math.Max(0, room.Height);
-        var across = double.IsNaN(thickness)
-            ? (orientation == Orientation.Horizontal ? height : width)
-            : Math.Max(0, thickness);
+        var most = orientation == Orientation.Horizontal ? height : width;
+        var across = double.IsNaN(thickness) ? most : Math.Clamp(thickness, 0, most);
 
         return orientation == Orientation.Horizontal
             ? new Rect(0, (height - across) / 2, width, across)

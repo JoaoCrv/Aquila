@@ -189,34 +189,6 @@
             </MenuItem>
         </ContextMenu>
 
-        <!-- One choice of a segmented control — a List's source. -->
-        <Style x:Key="Segment" TargetType="ToggleButton">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="Height" Value="{DynamicResource Aquila.Size.Control}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="Face" CornerRadius="4" BorderThickness="1" Background="Transparent"
-                                BorderBrush="Transparent">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Face" Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Face" Property="Background" Value="{DynamicResource ToggleButtonBackgroundChecked}"/>
-                                <Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Aquila.Chrome.Accent}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource ToggleButtonForegroundChecked}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <!-- A heading inside a tab: what the controls under it are about. -->
         <Style x:Key="Section" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13"/>
@@ -755,7 +727,7 @@
                                 <ui:Button DockPanel.Dock="Right" Margin="6,0,0,0" Icon="{ui:SymbolIcon ImageOff24}"
                                            ToolTip="Remove the image" AutomationProperties.Name="Remove the image"
                                            Command="{Binding ViewModel.RemoveImageCommand}"
-                                           Visibility="{Binding ViewModel.HasImage, Converter={StaticResource BoolToVisibility}}"/>
+                                           Visibility="{Binding ViewModel.HasFile, Converter={StaticResource BoolToVisibility}}"/>
                                 <ui:Button DockPanel.Dock="Right" Margin="8,0,0,0" Icon="{ui:SymbolIcon ImageAdd24}"
                                            Content="Choose…" Click="OnChooseImage"/>
                                 <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
@@ -985,8 +957,8 @@
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               Visibility="{Binding ViewModel.SelectedTab, Converter={StaticResource Match}, ConverterParameter=Customize}">
                     <StackPanel Margin="2,16,12,16">
-                        <!-- How a Backdrop's picture meets its box, and how much of the preset's colour shows through
-                             it. Only with a picture: without one there is nothing to fit. -->
+                        <!-- How a picture meets its box, how much of what is behind shows through it, and — a Picture's
+                             — whether it is painted. Only with a picture: without one there is nothing to fit. -->
                         <StackPanel Margin="0,0,0,16"
                                     Visibility="{Binding ViewModel.HasImage, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Text="Image" Style="{StaticResource Section}"/>
@@ -999,11 +971,51 @@
                                     <StackPanel>
                                         <TextBlock Text="Opacity"/>
                                         <TextBlock Style="{StaticResource SettingHint}"
-                                                   Text="The preset's background shows through the image."/>
+                                                   Text="What is behind shows through the image."/>
                                     </StackPanel>
                                 </ui:CardControl.Header>
                                 <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
                                                       Value="{Binding ViewModel.ImageOpacity}"/>
+                            </ui:CardControl>
+                            <ui:CardControl Style="{StaticResource Row}" Icon="{ui:SymbolIcon Color24}"
+                                            Visibility="{Binding ViewModel.ShowsTint, Converter={StaticResource BoolToVisibility}}">
+                                <ui:CardControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="Paint in the preset's colour"/>
+                                        <TextBlock Style="{StaticResource SettingHint}"
+                                                   Text="Its own colours give way to the preset's reading colour, its light and dark stay: an icon of one colour takes it whole, a photo in its shades."/>
+                                    </StackPanel>
+                                </ui:CardControl.Header>
+                                <ui:ToggleSwitch AutomationProperties.Name="Paint in the preset's colour"
+                                                 IsChecked="{Binding ViewModel.ImagePainted}"/>
+                            </ui:CardControl>
+                        </StackPanel>
+
+                        <!-- A Shape's options of its own: which figure it draws, and the SVG when it draws one — beside
+                             the choice that asks for it. How it is painted is the preset's. -->
+                        <StackPanel Margin="0,0,0,16"
+                                    Visibility="{Binding ViewModel.ShowsShape, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Shape" Style="{StaticResource Section}"/>
+                            <ui:CardControl Style="{StaticResource Row}" Header="Draws" Icon="{ui:SymbolIcon Shapes24}">
+                                <ComboBox MinWidth="160" ItemsSource="{Binding ViewModel.ShapeForms}"
+                                          SelectedItem="{Binding ViewModel.ShapeForm}"/>
+                            </ui:CardControl>
+                            <ui:CardControl Style="{StaticResource Row}" Icon="{ui:SymbolIcon Document24}"
+                                            Visibility="{Binding ViewModel.ShowsDrawing, Converter={StaticResource BoolToVisibility}}">
+                                <ui:CardControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="SVG file"/>
+                                        <TextBlock Style="{StaticResource SettingHint}" TextTrimming="CharacterEllipsis"
+                                                   Text="{Binding ViewModel.ImageLabel}" ToolTip="{Binding ViewModel.ImageLabel}"/>
+                                    </StackPanel>
+                                </ui:CardControl.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Content="Choose…" Click="OnChooseImage"/>
+                                    <ui:Button Margin="6,0,0,0" Icon="{ui:SymbolIcon Delete24}"
+                                               ToolTip="Remove the drawing" AutomationProperties.Name="Remove the drawing"
+                                               Command="{Binding ViewModel.RemoveImageCommand}"
+                                               Visibility="{Binding ViewModel.HasFile, Converter={StaticResource BoolToVisibility}}"/>
+                                </StackPanel>
                             </ui:CardControl>
                         </StackPanel>
 
@@ -1583,7 +1595,8 @@
                             <TextBlock Text="{Binding ViewModel.PresetReach}" FontSize="12" TextWrapping="Wrap"/>
                         </DockPanel>
                     </Grid>
-                    <ui:CardExpander Icon="{ui:SymbolIcon SquareHint24}">
+                    <ui:CardExpander Icon="{ui:SymbolIcon SquareHint24}"
+                                     Visibility="{Binding ViewModel.ShowsPanel, Converter={StaticResource BoolToVisibility}}">
                         <ui:CardExpander.Header>
                             <TextBlock Text="Panel" FontWeight="SemiBold"/>
                         </ui:CardExpander.Header>
@@ -1591,7 +1604,7 @@
                         <StackPanel>
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Background" BorderThickness="0">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:ColorField Color="{Binding ViewModel.BackgroundColor, Mode=TwoWay}"
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.BackgroundColor, Mode=TwoWay}"
                                                          Swatches="{Binding ViewModel.Swatches}"/>
                                     <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
                                                           Value="{Binding ViewModel.BackgroundOpacity}"/>
@@ -1599,7 +1612,7 @@
                             </HeaderedContentControl>
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Border">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:ColorField Color="{Binding ViewModel.BorderColor, Mode=TwoWay}"
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.BorderColor, Mode=TwoWay}"
                                                          Swatches="{Binding ViewModel.Swatches}"/>
                                     <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
                                                           Value="{Binding ViewModel.BorderOpacity}"/>
@@ -1608,6 +1621,44 @@
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Border thickness">
                                 <controls:SliderField Minimum="0" Maximum="4" Step="1" Format="{}{0:F0} px"
                                                       Value="{Binding ViewModel.BorderThickness}"/>
+                            </HeaderedContentControl>
+                            <!-- A second outline inside the first (docs/cores-e-formas, phase 3): its corners follow the
+                                 outer one's, and the padding is counted from inside it. -->
+                            <HeaderedContentControl Style="{StaticResource Line}" Header="Inner border">
+                                <StackPanel Orientation="Horizontal">
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.InnerBorderColor, Mode=TwoWay}"
+                                                         Swatches="{Binding ViewModel.Swatches}"/>
+                                    <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
+                                                          Value="{Binding ViewModel.InnerBorderOpacity}"/>
+                                </StackPanel>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource Line}" Header="Inner border thickness">
+                                <controls:SliderField Minimum="0" Maximum="4" Step="1" Format="{}{0:F0} px"
+                                                      Value="{Binding ViewModel.InnerBorderThickness}"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource Line}" Header="Gap between borders"
+                                                    Visibility="{Binding ViewModel.ShowsInnerGap, Converter={StaticResource BoolToVisibility}}">
+                                <controls:SliderField Minimum="0" Maximum="12" Step="1" Format="{}{0:F0} px"
+                                                      Value="{Binding ViewModel.InnerBorderGap}"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource Line}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="Glow"/>
+                                        <TextBlock Style="{StaticResource SettingHint}"
+                                                   Text="Around the panel. In black, a soft shadow."/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.GlowColor, Mode=TwoWay}"
+                                                         Swatches="{Binding ViewModel.Swatches}"/>
+                                    <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
+                                                          Value="{Binding ViewModel.GlowOpacity}"/>
+                                </StackPanel>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource Line}" Header="Glow size">
+                                <controls:SliderField Minimum="0" Maximum="40" Step="1" Format="{}{0:0 px;;Off}"
+                                                      Value="{Binding ViewModel.GlowSize}"/>
                             </HeaderedContentControl>
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Corners">
                                 <controls:SliderField Minimum="0" Maximum="24" Format="{}{0:F0} px"
@@ -1765,7 +1816,7 @@
                             </HeaderedContentControl>
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Track">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:ColorField Color="{Binding ViewModel.TrackColor, Mode=TwoWay}"
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.TrackColor, Mode=TwoWay}"
                                                          Swatches="{Binding ViewModel.Swatches}"/>
                                     <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
                                                           Value="{Binding ViewModel.TrackOpacity}"/>
@@ -1774,6 +1825,57 @@
                         </StackPanel>
                     </ui:CardExpander>
 
+                    <!-- A Shape's paint: an outline and a fill, each a colour or a gradient, and how thick the outline is. -->
+                    <ui:CardExpander Icon="{ui:SymbolIcon Shapes24}"
+                                     Visibility="{Binding ViewModel.ShowsShape, Converter={StaticResource BoolToVisibility}}">
+                        <ui:CardExpander.Header>
+                            <TextBlock Text="Shape" FontWeight="SemiBold"/>
+                        </ui:CardExpander.Header>
+
+                        <StackPanel>
+                            <HeaderedContentControl Style="{StaticResource Line}" Header="Outline" BorderThickness="0">
+                                <StackPanel Orientation="Horizontal">
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.ShapeStrokeColor, Mode=TwoWay}"
+                                                         Swatches="{Binding ViewModel.Swatches}"/>
+                                    <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
+                                                          Value="{Binding ViewModel.ShapeStrokeOpacity}"/>
+                                </StackPanel>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource Line}" Header="Outline thickness">
+                                <controls:SliderField Minimum="0" Maximum="20" Step="0.5" Format="{}{0:0.#} px"
+                                                      Value="{Binding ViewModel.ShapeThickness}"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource Line}" Header="Fill">
+                                <StackPanel Orientation="Horizontal">
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.ShapeFillColor, Mode=TwoWay}"
+                                                         Swatches="{Binding ViewModel.Swatches}"/>
+                                    <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
+                                                          Value="{Binding ViewModel.ShapeFillOpacity}"/>
+                                </StackPanel>
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </ui:CardExpander>
+
+                    <!-- The colour a painted Picture wears: the reading colour, which clocks and captions wear too — the
+                         same field as the Reading section's, offered here because a Picture has no reading section. -->
+                    <ui:CardExpander Icon="{ui:SymbolIcon Image24}"
+                                     Visibility="{Binding ViewModel.ShowsTint, Converter={StaticResource BoolToVisibility}}">
+                        <ui:CardExpander.Header>
+                            <TextBlock Text="Picture" FontWeight="SemiBold"/>
+                        </ui:CardExpander.Header>
+
+                        <HeaderedContentControl Style="{StaticResource Line}" BorderThickness="0">
+                            <HeaderedContentControl.Header>
+                                <StackPanel>
+                                    <TextBlock Text="Colour"/>
+                                    <TextBlock Style="{StaticResource SettingHint}"
+                                               Text="For a painted picture. The same reading colour a clock or a caption wears."/>
+                                </StackPanel>
+                            </HeaderedContentControl.Header>
+                            <controls:ColorField Gradients="True" Color="{Binding ViewModel.ValueColor, Mode=TwoWay}"
+                                                 Swatches="{Binding ViewModel.Swatches}"/>
+                        </HeaderedContentControl>
+                    </ui:CardExpander>
 
                     <ui:CardExpander Icon="{ui:SymbolIcon DataLine24}"
                                          Visibility="{Binding ViewModel.ShowsLine, Converter={StaticResource BoolToVisibility}}">
@@ -1886,7 +1988,7 @@
                         <StackPanel>
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Colour" BorderThickness="0">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:ColorField Color="{Binding ViewModel.TitleColor, Mode=TwoWay}"
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.TitleColor, Mode=TwoWay}"
                                                          Swatches="{Binding ViewModel.Swatches}"/>
                                     <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
                                                           Value="{Binding ViewModel.TitleOpacity}"/>
@@ -1936,7 +2038,7 @@
                             <TextBlock Text="Box" Style="{StaticResource Section}" Margin="0,16,0,4"/>
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Background" BorderThickness="0">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:ColorField Color="{Binding ViewModel.TitleBackgroundColor, Mode=TwoWay}"
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.TitleBackgroundColor, Mode=TwoWay}"
                                                          Swatches="{Binding ViewModel.Swatches}"/>
                                     <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
                                                           Value="{Binding ViewModel.TitleBackgroundOpacity}"/>
@@ -1944,7 +2046,7 @@
                             </HeaderedContentControl>
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Border">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:ColorField Color="{Binding ViewModel.TitleBorderColor, Mode=TwoWay}"
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.TitleBorderColor, Mode=TwoWay}"
                                                          Swatches="{Binding ViewModel.Swatches}"/>
                                     <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
                                                           Value="{Binding ViewModel.TitleBorderOpacity}"/>
@@ -1967,7 +2069,7 @@
                                     <StackPanel>
                                         <TextBlock Text="Reaches the panel's edges"/>
                                         <TextBlock Style="{StaticResource SettingHint}"
-                                                   Text="Past the panel's padding on the outer sides, with the panel's corners there — a title bar."/>
+                                                   Text="Past the panel's padding on the outer sides, with the panel's corners there — a title bar. Its border is then only the line towards the content."/>
                                     </StackPanel>
                                 </HeaderedContentControl.Header>
                                 <ui:ToggleSwitch AutomationProperties.Name="Box reaches the panel's edges"
@@ -1992,7 +2094,7 @@
                                                    Text="Shows where nothing is judging the number — a clock, a caption. A reading with a sensor behind it takes its ramp's colour instead."/>
                                     </StackPanel>
                                 </HeaderedContentControl.Header>
-                                <controls:ColorField Color="{Binding ViewModel.ValueColor, Mode=TwoWay}"
+                                <controls:ColorField Gradients="True" Color="{Binding ViewModel.ValueColor, Mode=TwoWay}"
                                                      Swatches="{Binding ViewModel.Swatches}"/>
                             </HeaderedContentControl>
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Typeface">

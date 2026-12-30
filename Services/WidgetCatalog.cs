@@ -137,9 +137,21 @@ public sealed record WidgetKindInfo(
     /// </summary>
     public bool Turns { get; init; }
 
-    /// <summary>Whether this kind takes a picture over its background (<see cref="DesktopWidgetDefinition.Image"/>): the
-    /// Backdrop. A widget that reads something wears its preset's panel.</summary>
+    /// <summary>Whether this kind shows a picture (<see cref="DesktopWidgetDefinition.Image"/>): the Backdrop, over its
+    /// background, and the Picture, which is nothing else. A widget that reads something wears its preset's panel.</summary>
     public bool HasImage { get; init; }
+
+    /// <summary>Whether its picture can be painted in the preset's value colour
+    /// (<see cref="DesktopWidgetDefinition.ImagePainted"/>): the Picture.</summary>
+    public bool Tints { get; init; }
+
+    /// <summary>Whether this kind sits in its preset's panel — background, outline, room inside. Every kind but the Shape,
+    /// whose figure is all there is: a separator in a panel of its own would be a box with a line in it.</summary>
+    public bool Framed { get; init; } = true;
+
+    /// <summary>Whether this kind draws a form the widget chooses (<see cref="DesktopWidgetDefinition.Form"/>): the
+    /// Shape.</summary>
+    public bool HasForm { get; init; }
 
     /// <summary>Whether a set of readings (<see cref="ReadingSets"/>) may be given to this kind: one that draws several
     /// sensors — the bars, a chart. Not a List, whose one reading is a list; not a kind of one reading.</summary>
@@ -274,6 +286,36 @@ public static class WidgetCatalog
                 Reference = clock => clock.Rings == ClockRings.None ? (200, 70) : (200, 200),
                 HasShape = clock => clock.Rings != ClockRings.None,
                 MadeNow = clock => clock.Rings = ClockRings.All,
+            },
+
+        // A figure the preset paints and nothing else — no panel, no room inside — so a line spans its box and sits on
+        // a card as a rule does. A line at 240×40 (the least an edit handle allows is 40), an ellipse or a drawing square
+        // at 120, given that shape when it becomes one, as a dial is.
+        new(DesktopWidgetKind.Shape,
+            "Shape",
+            "A line, an ellipse or an SVG drawing, painted by the preset — a separator on a card, a ring behind a dial, a logo. Reads nothing.",
+            240, 40,
+            _ => new ShapeTile(),
+            SeriesPaint.None)
+            {
+                NeedsReading = false, HasValue = false, HasUnit = false, Turns = true, Framed = false, HasForm = true,
+                Icon = Wpf.Ui.Controls.SymbolRegular.Shapes24, Summary = "A line, an ellipse or a drawing",
+                Reference = shape => shape.Form == ShapeForm.Line ? (240, 40) : (120, 120),
+                HasShape = shape => shape.Form != ShapeForm.Line,
+            },
+
+        // A bitmap where the Shape is a vector (João, 2026-12-25): no panel either, square at 120 to start, given that
+        // shape when it becomes one. It starts whole inside its box, since a logo cut at its sides is a logo damaged.
+        new(DesktopWidgetKind.Picture,
+            "Picture",
+            "A PNG or JPG of your own — a logo, an icon, a photo — in its own colours or painted in the preset's. Reads nothing.",
+            120, 120,
+            _ => new PictureTile(),
+            SeriesPaint.None)
+            {
+                NeedsReading = false, HasValue = false, HasUnit = false, Turns = true, Framed = false, HasImage = true,
+                Tints = true, HasShape = _ => true, Icon = Wpf.Ui.Controls.SymbolRegular.Image24, Summary = "A picture of your own",
+                MadeNow = picture => picture.ImageFit = ImageFit.Fit,
             },
 
         // The Bars as layouts before docs/widget-barras saved them: the same piece, measured at the 260×140 they always

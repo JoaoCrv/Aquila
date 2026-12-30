@@ -5,7 +5,7 @@ using System.Windows.Media;
 namespace Aquila.Controls.Primitives;
 
 /// <summary>
-/// The one place each shape is drawn: bars, marks, lines, areas, dots, guides and arcs, onto a
+/// The one place each shape is drawn: bars, marks, lines, areas, dots, guides, arcs and glows, onto a
 /// <see cref="DrawingContext"/>.
 ///
 /// No state: everything comes in, is drawn, and nothing is kept. The elements call these in OnRender, and so may a piece
@@ -268,6 +268,76 @@ public static class Draw
             if (!double.IsFinite(y) || y < plot.Top || y > plot.Bottom) continue;
             Snapped(drawing, pen, new Point(plot.Left, y), new Point(plot.Right, y), y, vertical: false);
         }
+    }
+
+    // ── Glows ────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// A glow round a panel: <paramref name="paint"/> as strong as it is along the panel's edge and gone
+    /// <paramref name="reach"/> away from it, on the curve a blur leaves. Nothing over the panel, which may be see-through.
+    ///
+    /// Eight pieces of gradient, four edges and four corners, rather than WPF's blur: that is made again at every frame in
+    /// which anything near it moves, half a core on a page of widgets drawn by the processor (measured 2026-12-30). Pieces
+    /// that stand clear of what moves cost nothing.
+    ///
+    /// Each pixel is given to one piece alone (Aliased): two that covered half of it each would leave a hairline. And they
+    /// start a <paramref name="pixel"/> inside the panel's edge, or there would be one between the glow and the panel.
+    /// </summary>
+    public static void Glow(DrawingContext drawing, Rect panel, double radius, double reach, Brush paint, double pixel)
+    {
+        var inside = Rect.Inflate(panel, -pixel, -pixel);
+        if (inside.IsEmpty || !(reach > 0)) return;
+
+        var corner = Math.Max(0, Math.Min(radius, Math.Min(panel.Width, panel.Height) / 2) - pixel);
+        var depth = pixel + reach;
+
+        // A plain colour fades by itself; anything else is drawn whole, under a mask that fades.
+        var plain = (paint as SolidColorBrush)?.Color;
+
+        // Along a piece, from the centre of the panel's corner — or from its edge, where `from` is nought — outwards.
+        GradientStopCollection Fade(double from)
+        {
+            var colour = plain ?? Colors.Black;
+            var stops = new GradientStopCollection();
+            void Stop(double at, double strength) => stops.Add(new GradientStop(
+                Color.FromArgb((byte)(colour.A * strength), colour.R, colour.G, colour.B), at / (from + depth)));
+
+            if (from > 0) Stop(Math.Max(0, from - pixel), 0);
+            Stop(from, 1);
+            for (var t = 0.0; t <= 1; t += 0.125) Stop(from + pixel + reach * t, (1 - t) * (1 - t) * (2 + t) / 2);
+            return stops;
+        }
+
+        var pieces = new DrawingGroup();
+        RenderOptions.SetEdgeMode(pieces, EdgeMode.Aliased);
+        using (var piece = pieces.Open())
+        {
+            void Fill(double x1, double y1, double x2, double y2, GradientBrush fade)
+            {
+                var place = new Rect(new Point(x1, y1), new Point(x2, y2));
+                if (plain is not null) { piece.DrawRectangle(fade, null, place); return; }
+                piece.PushOpacityMask(fade);
+                piece.DrawRectangle(paint, null, place);
+                piece.Pop();
+            }
+
+            var (left, top, right, bottom) = (inside.Left, inside.Top, inside.Right, inside.Bottom);
+            var edge = Fade(0);
+            Fill(left + corner, top - depth, right - corner, top, new LinearGradientBrush(edge, new(0, 1), new(0, 0)));
+            Fill(left + corner, bottom, right - corner, bottom + depth, new LinearGradientBrush(edge, new(0, 0), new(0, 1)));
+            Fill(left - depth, top + corner, left, bottom - corner, new LinearGradientBrush(edge, new(1, 0), new(0, 0)));
+            Fill(right, top + corner, right + depth, bottom - corner, new LinearGradientBrush(edge, new(0, 0), new(1, 0)));
+
+            var round = Fade(corner);
+            GradientBrush Round(double x, double y) =>
+                new RadialGradientBrush(round) { Center = new(x, y), GradientOrigin = new(x, y), RadiusX = 1, RadiusY = 1 };
+            Fill(left - depth, top - depth, left + corner, top + corner, Round(1, 1));
+            Fill(right - corner, top - depth, right + depth, top + corner, Round(0, 1));
+            Fill(left - depth, bottom - corner, left + corner, bottom + depth, Round(1, 0));
+            Fill(right - corner, bottom - corner, right + depth, bottom + depth, Round(0, 0));
+        }
+        pieces.Freeze();
+        drawing.DrawDrawing(pieces);
     }
 
     // ── Arcs ─────────────────────────────────────────────────────────────

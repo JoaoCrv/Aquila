@@ -248,6 +248,34 @@
         <Setter Property="Margin" Value="0,2,0,0" />
     </Style>
 
+    <!-- One choice of a segmented control: a List's source, a colour or a gradient. -->
+    <Style x:Key="Segment" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="Height" Value="{DynamicResource Aquila.Size.Control}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Face" CornerRadius="4" BorderThickness="1" Background="Transparent"
+                            BorderBrush="Transparent">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{DynamicResource ToggleButtonBackgroundChecked}"/>
+                            <Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Aquila.Chrome.Accent}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource ToggleButtonForegroundChecked}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- A tab: the widget editor's three, Settings' four. A MenuToggle, so the click asks the view model and the tab
          only shows the answer: a radio button would write its own state, and unchecking the last tab would write too.
          The open one is semibold in the primary text with a short accent bar under it; the others recede. -->

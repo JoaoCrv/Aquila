@@ -261,14 +261,15 @@ public sealed class ScaleProperties
                 return Math.Abs(scale - Math.Clamp(factor, WidgetScale.Least, WidgetScale.Most)) < 1e-7;
             });
 
-    /// <summary>Every kind with every choice of rings — what a resize can meet — split by whether the catalog says it
-    /// has a shape of its own. Asked of the catalog rather than listed, so a kind that starts having one is tested
-    /// here without anyone remembering to add it.</summary>
+    /// <summary>Every kind with every choice of rings and of form — what a resize can meet — split by whether the
+    /// catalog says it has a shape of its own. Asked of the catalog rather than listed, so a kind that starts having
+    /// one is tested here without anyone remembering to add it.</summary>
     private static readonly DesktopWidgetDefinition[] Everything =
     [
         .. from kind in WidgetCatalog.All
            from rings in Enum.GetValues<ClockRings>()
-           select new DesktopWidgetDefinition { Kind = kind.Kind, Rings = rings },
+           from form in Enum.GetValues<ShapeForm>()
+           select new DesktopWidgetDefinition { Kind = kind.Kind, Rings = rings, Form = form },
     ];
 
     private static readonly DesktopWidgetDefinition[] Shaped =
@@ -277,17 +278,22 @@ public sealed class ScaleProperties
     private static readonly DesktopWidgetDefinition[] Free =
         [.. Everything.Where(w => WidgetScale.ShapeOf(w) is null)];
 
-    /// <summary>The dial and a clock with rings have a shape of their own; a clock without rings is a line of text,
-    /// and every other kind has none.</summary>
+    /// <summary>The dial, a clock with rings, a Shape that is not a line and a Picture have a shape of their own; a clock
+    /// without rings is a line of text, a line has no shape but its length, and every other kind has none.</summary>
     [Fact]
     public void The_round_figures_have_a_shape_and_nothing_else_does()
     {
         Assert.All(Shaped, w => Assert.True(
-            w.Kind == DesktopWidgetKind.RadialGauge || w is { Kind: DesktopWidgetKind.Clock, Rings: not ClockRings.None }));
+            w.Kind is DesktopWidgetKind.RadialGauge or DesktopWidgetKind.Picture
+            || w is { Kind: DesktopWidgetKind.Clock, Rings: not ClockRings.None }
+            || w is { Kind: DesktopWidgetKind.Shape, Form: not ShapeForm.Line }));
 
         Assert.Contains(Shaped, w => w.Kind == DesktopWidgetKind.RadialGauge);
+        Assert.Contains(Shaped, w => w.Kind == DesktopWidgetKind.Picture);
         Assert.Contains(Shaped, w => w is { Kind: DesktopWidgetKind.Clock, Rings: ClockRings.All });
+        Assert.Contains(Shaped, w => w is { Kind: DesktopWidgetKind.Shape, Form: ShapeForm.Drawing });
         Assert.Contains(Free, w => w is { Kind: DesktopWidgetKind.Clock, Rings: ClockRings.None });
+        Assert.Contains(Free, w => w is { Kind: DesktopWidgetKind.Shape, Form: ShapeForm.Line });
     }
 
     /// <summary>

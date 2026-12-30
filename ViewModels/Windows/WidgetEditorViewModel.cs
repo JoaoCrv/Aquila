@@ -74,9 +74,7 @@ public partial class RampRow : ObservableObject
         _alert = ramp.Alert;
         _critical = ramp.Critical;
 
-        // Read from the colours themselves rather than stored: four equal stops is what fixed MEANS, so
-        // there is no second fact that could disagree with them.
-        _fixed = ramp.Normal == ramp.Elevated && ramp.Elevated == ramp.Alert && ramp.Alert == ramp.Critical;
+        _fixed = ramp.IsFixed;
     }
 
     /// <summary>
@@ -613,15 +611,12 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     // --- Appearance. These write into the PRESET, so they change every widget wearing it. ---
 
     /// <summary>
-    /// The colours a picker offers first: the ones this preset already uses, then a few neutrals.
+    /// The colours this preset already uses, its main one first: most of building a preset is matching what is
+    /// already in it — a second ramp that belongs beside the first, a border that picks up the background.
     ///
-    /// Its own first because most of building a preset is matching what is already in it — a second ramp
-    /// that belongs beside the first, a border that picks up the background. A generic rainbow answers a
-    /// question nobody asked.
-    ///
-    /// Rebuilt on demand rather than kept, and raised only when the preset changes rather than on every
-    /// edit: a list that reshuffled itself under the pointer while a colour was being dragged would be
-    /// worse than one that is a few minutes out of date.
+    /// Worked out when asked, which a <see cref="Controls.ColorField"/> does each time it opens. Raised only when the
+    /// preset changes rather than on every edit: a list that reshuffled itself under the pointer while a colour was
+    /// being dragged would be worse than none.
     /// </summary>
     public IReadOnlyList<string> Swatches
     {
@@ -634,21 +629,16 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
                 foreach (var ramp in preset.Ramps.Values)
                     offered.AddRange([ramp.Normal, ramp.Elevated, ramp.Alert, ramp.Critical]);
 
-                offered.Add(preset.Background.Color);
-                offered.Add(preset.Border.Color);
-                offered.Add(preset.Title.Color);
-                offered.Add(preset.Title.Background.Color);
-                offered.Add(preset.Title.Border.Color);
-                offered.Add(preset.Value.Color);
+                // A gradient offers the colours of its stops: a swatch is one colour.
+                foreach (var part in new[] { preset.Background.Color, preset.Border.Color, preset.Border.Inner.Color, preset.Border.Glow.Color,
+                             preset.Title.Color, preset.Title.Background.Color, preset.Title.Border.Color, preset.Value.Color,
+                             preset.Gauge.Track.Color, preset.Shape.Stroke.Color, preset.Shape.Fill.Color })
+                    offered.AddRange(Paint.Read(part)?.Stops.Select(s => (s.Colour with { A = 255 }).Hex) ?? [part]);
             }
 
-            offered.AddRange(Neutrals);
             return [.. offered.Distinct(StringComparer.OrdinalIgnoreCase)];
         }
     }
-
-    private static readonly string[] Neutrals =
-        ["#000000", "#1E1E1E", "#2E3B4E", "#8A8886", "#FFFFFF"];
 
     [ObservableProperty] private string _backgroundColor = "#000000";
     [ObservableProperty] private double _backgroundOpacity = 60;
@@ -657,6 +647,16 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     [ObservableProperty] private double _borderThickness;
     [ObservableProperty] private double _cornerRadius = 8;
     [ObservableProperty] private double _padding = 10;
+    [ObservableProperty] private string _innerBorderColor = "#FFFFFF";
+    [ObservableProperty] private double _innerBorderOpacity = 25;
+    [ObservableProperty] private double _innerBorderThickness;
+    [ObservableProperty] private double _innerBorderGap = 3;
+    [ObservableProperty] private string _glowColor = "#FFFFFF";
+    [ObservableProperty] private double _glowOpacity = 50;
+    [ObservableProperty] private double _glowSize;
+
+    /// <summary>The gap between the two outlines means something only while there is an inner one.</summary>
+    public bool ShowsInnerGap => InnerBorderThickness > 0;
 
     [ObservableProperty] private string _titleColor = "#FFFFFF";
     [ObservableProperty] private string _valueColor = "#FFFFFF";
@@ -668,6 +668,18 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     partial void OnBorderThicknessChanged(double value) => Dress();
     partial void OnCornerRadiusChanged(double value) => Dress();
     partial void OnPaddingChanged(double value) => Dress();
+    partial void OnInnerBorderColorChanged(string value) => Dress();
+    partial void OnInnerBorderOpacityChanged(double value) => Dress();
+    partial void OnInnerBorderGapChanged(double value) => Dress();
+    partial void OnGlowColorChanged(string value) => Dress();
+    partial void OnGlowOpacityChanged(double value) => Dress();
+    partial void OnGlowSizeChanged(double value) => Dress();
+
+    partial void OnInnerBorderThicknessChanged(double value)
+    {
+        OnPropertyChanged(nameof(ShowsInnerGap));
+        Dress();
+    }
 
     // The title's box — the panel's controls again, for the title's own (see PresetTitle.Background).
     [ObservableProperty] private double _titleGap = 4;
@@ -702,6 +714,12 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
 
     public bool ShowsLine => SelectedKind?.HasLine == true;
     public bool ShowsBar => SelectedKind?.HasBar == true;
+
+    /// <summary>Whether this kind draws a form — the Shape — and so has a form to choose and a shape section to paint it.</summary>
+    public bool ShowsShape => SelectedKind?.HasForm == true;
+
+    /// <summary>Whether this kind sits in a panel, and so whether the panel's settings reach it.</summary>
+    public bool ShowsPanel => SelectedKind?.Framed != false;
 
     /// <summary>Whether the bar section applies — to a meter and to Bars, and to a list or a Number drawing a bar under
     /// a line of text, which takes two thirds of the section's thickness and corners. Only the bar kinds have a layout:
@@ -845,11 +863,9 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     }
 
     /// <summary>
-    /// Adds a ramp, starting from the one on screen.
-    ///
-    /// A second series usually wants a variation on the first rather than an unrelated colour, and a ramp
-    /// that begins as a copy is one edit away from being right — where one that begins as the default blue
-    /// is four.
+    /// Adds a ramp for one more line, ready to be used: a calm colour of its own, which goes with the first ramp's and is
+    /// told from all there are, and the first one's alarms, which say the same on every line. Where the first is a
+    /// fixed colour, so is this.
     /// </summary>
     [RelayCommand]
     private void AddRamp()
@@ -859,16 +875,16 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
         var preset = presets.Draft(chosen);
         var name = FreeRampName(preset);
 
-        // From the last one rather than from blue: a second series usually wants a variation on the
-        // first, and a ramp that starts as a copy is one edit from right where a default is four.
-        var last = preset.Ramps.Values.LastOrDefault() ?? Ramp.Neutral;
+        var first = preset.Ramps.Values.FirstOrDefault() ?? Ramp.Neutral;
+        var used = preset.Ramps.Values.Select(r => Paint.Read(r.Normal)?.Stops[0].Colour).OfType<Rgba>().ToList();
+        var normal = used.Count > 0 ? Palette.Next(used).Hex : first.Normal;
 
         preset.Ramps[name] = new Ramp
         {
-            Normal = last.Normal,
-            Elevated = last.Elevated,
-            Alert = last.Alert,
-            Critical = last.Critical,
+            Normal = normal,
+            Elevated = first.IsFixed ? normal : first.Elevated,
+            Alert = first.IsFixed ? normal : first.Alert,
+            Critical = first.IsFixed ? normal : first.Critical,
         };
 
         ReadRamps(preset);
@@ -896,7 +912,7 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     {
         if (!preset.Ramps.ContainsKey("secondary")) return "secondary";
 
-        for (var n = 3; ; n++)
+        for (var n = preset.Ramps.Count + 1; ; n++)
             if (!preset.Ramps.ContainsKey($"ramp {n}")) return $"ramp {n}";
     }
 
@@ -915,6 +931,20 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     partial void OnSweepChanged(GaugeSweep value) => Dress();
     partial void OnTrackColorChanged(string value) => Dress();
     partial void OnTrackOpacityChanged(double value) => Dress();
+
+    // --- Shape ---
+
+    [ObservableProperty] private string _shapeStrokeColor = "#FFFFFF";
+    [ObservableProperty] private double _shapeStrokeOpacity = 60;
+    [ObservableProperty] private string _shapeFillColor = "#FFFFFF";
+    [ObservableProperty] private double _shapeFillOpacity = 15;
+    [ObservableProperty] private double _shapeThickness = 2;
+
+    partial void OnShapeStrokeColorChanged(string value) => Dress();
+    partial void OnShapeStrokeOpacityChanged(double value) => Dress();
+    partial void OnShapeFillColorChanged(string value) => Dress();
+    partial void OnShapeFillOpacityChanged(double value) => Dress();
+    partial void OnShapeThicknessChanged(double value) => Dress();
 
     // --- Line ---
 
@@ -994,6 +1024,19 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     [ObservableProperty] private bool _unitShown = true;
     [ObservableProperty] private BarDirection _barDirection = BarDirection.Vertical;
 
+    /// <summary>What a Shape draws.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsDrawing))]
+    private ShapeForm _shapeForm = ShapeForm.Line;
+
+    /// <summary>A Shape drawing an SVG: its file is chosen beside the choice, kept in <see cref="Image"/> as a
+    /// Backdrop's picture is.</summary>
+    public bool ShowsDrawing => ShowsShape && ShapeForm == ShapeForm.Drawing;
+
+    public IReadOnlyList<ShapeForm> ShapeForms { get; } = Enum.GetValues<ShapeForm>();
+
+    partial void OnShapeFormChanged(ShapeForm value) => Apply();
+
     public IReadOnlyList<TitlePlacement> Placements { get; } = Enum.GetValues<TitlePlacement>();
     public IReadOnlyList<TextWeight> Weights { get; } = Enum.GetValues<TextWeight>();
     public IReadOnlyList<TextAlign> Alignments { get; } = Enum.GetValues<TextAlign>();
@@ -1045,12 +1088,24 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
             BorderOpacity = preset.Border.Opacity * 100;
             BorderThickness = preset.Border.Thickness;
             CornerRadius = preset.Border.CornerRadius;
+            InnerBorderColor = preset.Border.Inner.Color;
+            InnerBorderOpacity = preset.Border.Inner.Opacity * 100;
+            InnerBorderThickness = preset.Border.Inner.Thickness;
+            InnerBorderGap = preset.Border.Inner.Gap;
+            GlowColor = preset.Border.Glow.Color;
+            GlowOpacity = preset.Border.Glow.Opacity * 100;
+            GlowSize = preset.Border.Glow.Size;
 
             ArcThickness = preset.Gauge.Thickness;
             ArcCorner = preset.Gauge.Corner;
             Sweep = preset.Gauge.Sweep;
             TrackColor = preset.Gauge.Track.Color;
             TrackOpacity = preset.Gauge.Track.Opacity * 100;
+            ShapeStrokeColor = preset.Shape.Stroke.Color;
+            ShapeStrokeOpacity = preset.Shape.Stroke.Opacity * 100;
+            ShapeFillColor = preset.Shape.Fill.Color;
+            ShapeFillOpacity = preset.Shape.Fill.Opacity * 100;
+            ShapeThickness = preset.Shape.Thickness;
 
             LineThickness = preset.Line.Thickness;
             LineFill = preset.Line.Fill;
@@ -1120,12 +1175,24 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
         preset.Border.Opacity = BorderOpacity / 100;
         preset.Border.Thickness = BorderThickness;
         preset.Border.CornerRadius = CornerRadius;
+        preset.Border.Inner.Color = InnerBorderColor;
+        preset.Border.Inner.Opacity = InnerBorderOpacity / 100;
+        preset.Border.Inner.Thickness = InnerBorderThickness;
+        preset.Border.Inner.Gap = InnerBorderGap;
+        preset.Border.Glow.Color = GlowColor;
+        preset.Border.Glow.Opacity = GlowOpacity / 100;
+        preset.Border.Glow.Size = GlowSize;
 
         preset.Gauge.Thickness = ArcThickness;
         preset.Gauge.Corner = ArcCorner;
         preset.Gauge.Sweep = Sweep;
         preset.Gauge.Track.Color = TrackColor;
         preset.Gauge.Track.Opacity = TrackOpacity / 100;
+        preset.Shape.Stroke.Color = ShapeStrokeColor;
+        preset.Shape.Stroke.Opacity = ShapeStrokeOpacity / 100;
+        preset.Shape.Fill.Color = ShapeFillColor;
+        preset.Shape.Fill.Opacity = ShapeFillOpacity / 100;
+        preset.Shape.Thickness = ShapeThickness;
 
         preset.Line.Thickness = LineThickness;
         preset.Line.Fill = LineFill;
@@ -1738,7 +1805,7 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
 
     /// <summary>The picture's file name in assets, or empty.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasImage), nameof(ImageLabel))]
+    [NotifyPropertyChangedFor(nameof(HasImage), nameof(HasFile), nameof(ImageLabel))]
     private string _image = string.Empty;
 
     partial void OnImageChanged(string value) => Apply();
@@ -1754,10 +1821,22 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
 
     partial void OnImageOpacityChanged(double value) => Apply();
 
+    /// <summary>A Picture painted in the preset's value colour (docs/cores-e-formas, phase 2c).</summary>
+    [ObservableProperty] private bool _imagePainted;
+
+    partial void OnImagePaintedChanged(bool value) => Apply();
+
     public bool ShowsImage => SelectedKind?.HasImage == true;
+
+    /// <summary>Whether this kind's picture can be painted — the Picture — and so whether the preset view offers the
+    /// colour it is painted in.</summary>
+    public bool ShowsTint => SelectedKind?.Tints == true;
 
     /// <summary>Whether there is a picture to fit: the Customize section shows only then.</summary>
     public bool HasImage => ShowsImage && Image.Length > 0;
+
+    /// <summary>Whether a file is named at all, picture or drawing: what Remove needs.</summary>
+    public bool HasFile => Image.Length > 0;
 
     /// <summary>What the Image field says: none, the file's name, or that the file is not in assets.</summary>
     public string ImageLabel =>
@@ -2002,10 +2081,12 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
         _target.ShowValue = ValueShown;
         _target.ShowUnit = UnitShown;
         _target.BarDirection = BarDirection;
+        _target.Form = ShapeForm;
         _target.Angle = FigureAngle;
         _target.Image = Image;
         _target.ImageFit = SelectedImageFit;
         _target.ImageOpacity = ImageOpacity / 100;
+        _target.ImagePainted = ImagePainted;
 
         _target.PointCount = (int)PointCount;
         _target.Scale = SelectedScale;
@@ -2346,10 +2427,12 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
         ValueShown = source.ShowValue;
         UnitShown = source.ShowUnit;
         BarDirection = source.BarDirection;
+        ShapeForm = source.Form;
         FigureAngle = source.Angle;
         Image = source.Image;
         SelectedImageFit = source.ImageFit;
         ImageOpacity = source.ImageOpacity * 100;
+        ImagePainted = source.ImagePainted;
 
         PointCount = source.PointCount;
         SelectedScale = source.Scale;

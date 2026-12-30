@@ -12,6 +12,10 @@ namespace Aquila.Helpers;
 ///
 /// Written once. There were three: one frozen, one not, and the editor's preview with no fallback at all,
 /// which threw on the first bad colour.
+///
+/// The colour is read as a <see cref="Models.Paint"/> reads one — CSS, so eight digits are RRGGBBAA — and by WPF only
+/// when that fails, for a name like "Red": one syntax for every colour a preset holds. Its alpha is the opacity's,
+/// as it always was. A gradient is not a colour here; <see cref="PaintBrush"/> draws those.
 /// </summary>
 public static class HexBrush
 {
@@ -19,7 +23,9 @@ public static class HexBrush
     {
         try
         {
-            var colour = (Color)ColorConverter.ConvertFromString(hex);
+            var colour = Models.Paint.Read(hex) is { Kind: Models.PaintKind.Solid } paint
+                ? Color.FromRgb(paint.Stops[0].Colour.R, paint.Stops[0].Colour.G, paint.Stops[0].Colour.B)
+                : (Color)ColorConverter.ConvertFromString(hex);
             colour.A = (byte)Math.Clamp(opacity * 255, 0, 255);
 
             var brush = new SolidColorBrush(colour);

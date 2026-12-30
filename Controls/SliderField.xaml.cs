@@ -79,8 +79,14 @@ public partial class SliderField : UserControl
         Reading.Text = string.Format(_format, Value);
     }
 
+    /// <summary>Raised when the slider is moved by hand, never when a value is shown — so whoever listens can write
+    /// what it reads without hearing its own writing.</summary>
+    public event EventHandler? Slid;
+
     private void OnSlid(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (!_showing) Value = e.NewValue;
+        if (_showing) return;
+        Value = e.NewValue;
+        Slid?.Invoke(this, EventArgs.Empty);
     }
 }

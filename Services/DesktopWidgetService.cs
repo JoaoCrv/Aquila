@@ -2243,7 +2243,7 @@ public sealed class DesktopWidgetService
         var element = _byElement.FirstOrDefault(pair => pair.Value == definition).Key;
 
         // No element yet — a widget that has just been given its first reading has nothing to re-dress.
-        if (element is not Border border)
+        if (element is not WidgetPanel border)
         {
             RefreshWidget(definition);
             return;
@@ -2266,7 +2266,7 @@ public sealed class DesktopWidgetService
         if (border.GetValue(RepaintsProperty) is List<Action<Preset>> repaints)
             foreach (var repaint in repaints) repaint(preset);
 
-        if (border.Child is LabeledTile tile)
+        if (TileOf(border) is { } tile)
         {
             Dress(tile.Tile, preset, scale);
             Content(tile.Tile, definition, Readings(definition, _aquila.State.Hardware));
@@ -2709,6 +2709,21 @@ public sealed class DesktopWidgetService
         if (piece is IUnitStyle unit) unit.ShowUnit = definition.ShowUnit;
         if (piece is IOrientedBars bars) bars.Direction = definition.BarDirection;
         if (piece is ITurnedFigure turned) turned.Angle = definition.Angle;
+        if (piece is IShapeForm shape)
+        {
+            shape.Form = definition.Form;
+
+            // Read only when it names another file: a drag re-dresses at every step.
+            var file = definition.Form == ShapeForm.Drawing ? definition.Image : "";
+            if (shape.Drawing.File != file) shape.Drawing = (file, Pictures.Drawing(file));
+        }
+        if (piece is IPictureForm picture && piece is FrameworkElement element)
+        {
+            picture.Picture = PictureFor(element, definition, new Size(definition.Width, definition.Height));
+            picture.Fit = definition.ImageFit;
+            picture.PictureOpacity = definition.ImageOpacity;
+            picture.Painted = definition.ImagePainted;
+        }
         if (piece is IHideableValue hideable) hideable.ShowValue = definition.ShowValue;
 
         if (piece is IChartStyle chart)
@@ -2760,6 +2775,9 @@ public sealed class DesktopWidgetService
             named.NameReadings([.. readings.Select(series => (series.SensorIdentifier, series.Label))]);
     }
 
+    /// <summary>What a kind with no panel has round it (<see cref="WidgetKindInfo.Framed"/>).</summary>
+    private static readonly PresetBorder NoOutline = new() { Thickness = 0, CornerRadius = 0, Padding = 0 };
+
     /// <summary>
     /// The panel a widget sits in and the label above it — everything outside the piece itself.
     ///
@@ -2770,19 +2788,59 @@ public sealed class DesktopWidgetService
     /// The frame's sizes are the preset's, so they grow with the widget like the piece's do: a panel twice the
     /// size with the same ten pixels of padding and the same corners is a different shape, not a bigger one.
     /// </summary>
-    private static void Frame(Border border, DesktopWidgetDefinition definition, Preset preset, double scale)
+    private static void Frame(WidgetPanel border, DesktopWidgetDefinition definition, Preset preset, double scale)
     {
         // A Backdrop's picture lies over the preset's colour, inside the outline: the background is what WPF draws there.
-        var colour = HexBrush.From(preset.Background.Color, preset.Background.Opacity);
+        // A Picture has no panel, and draws its own (Content).
+        var kind = WidgetCatalog.For(definition.Kind);
+        var colour = PaintBrush.From(preset.Background.Color, preset.Background.Opacity);
         var inside = Math.Max(0, preset.Border.Thickness * scale * 2);
         var box = new Size(Math.Max(0, definition.Width - inside), Math.Max(0, definition.Height - inside));
-        border.Background = PictureFor(border, definition, box) is { } picture
-            ? Pictures.Over(colour, picture, box, definition.ImageFit, definition.ImageOpacity)
-            : colour;
-        border.BorderBrush = HexBrush.From(preset.Border.Color, preset.Border.Opacity);
-        border.BorderThickness = new Thickness(preset.Border.Thickness * scale);
-        border.CornerRadius = new CornerRadius(preset.Border.CornerRadius * scale);
-        border.Padding = new Thickness(preset.Border.Padding * scale);
+        var picture = kind.Framed ? PictureFor(border, definition, box) : null;
+        border.Background = picture is null ? colour
+            : Pictures.Over(colour, picture, box, definition.ImageFit, definition.ImageOpacity);
+        border.Kept = picture is not null;
+
+        // A kind with no panel: the figure alone. Transparent rather than nothing, so its whole box can still be
+        // chosen and dragged in edit mode, as every widget's is.
+        if (!kind.Framed) border.Background = Brushes.Transparent;
+        var outline = kind.Framed ? preset.Border : NoOutline;
+        var inner = outline.Inner;
+        var doubled = inner.Thickness > 0;
+        var titleBar = kind.Framed && preset.Title.Bleed;
+
+        // Two outlines, or an outline and a title bar, lie against each other, so they are drawn in whole pixels, as the
+        // kit's windows draw everything: on the desktop each would cover a part of the same one, and the panel would show
+        // between them as a hairline. What is there is never rounded away.
+        var whole = doubled || titleBar;
+        border.ClearValue(FrameworkElement.UseLayoutRoundingProperty);
+        border.ClearValue(UIElement.SnapsToDevicePixelsProperty);
+        if (whole) border.UseLayoutRounding = border.SnapsToDevicePixels = true;
+        double Sized(double size) => size > 0 ? Math.Max(whole ? 1 : 0, size * scale) : 0;
+
+        border.BorderBrush = PaintBrush.From(outline.Color, outline.Opacity);
+        border.BorderThickness = new Thickness(Sized(outline.Thickness));
+        // At most a half circle, as CSS has it: past half the panel WPF draws an ellipse, which no glow could follow.
+        var roundest = (Math.Min(definition.Width, definition.Height) - border.BorderThickness.Left) / 2;
+        border.CornerRadius = new CornerRadius(Math.Max(0, Math.Min(outline.CornerRadius * scale, roundest)));
+        border.Glow = PaintBrush.From(outline.Glow.Color, outline.Glow.Opacity);
+        border.GlowSize = outline.Glow.Size * scale;
+
+        // The inner outline, a gap inside the outer one. Its corners keep the outer one's centre: WPF draws an outline
+        // centred on the corner radius, so a line further in has a radius that much smaller.
+        var second = (Border)border.Child;
+        second.Margin = new Thickness(doubled ? Sized(inner.Gap) : 0);
+        second.BorderBrush = PaintBrush.From(inner.Color, inner.Opacity);
+        second.BorderThickness = new Thickness(Sized(inner.Thickness));
+        second.CornerRadius = new CornerRadius(Math.Max(0, border.CornerRadius.TopLeft
+            - border.BorderThickness.Left / 2 - second.Margin.Left - second.BorderThickness.Left / 2));
+
+        // The padding is counted from inside both, as CSS counts it from inside a border. A title bar lies against the
+        // outline, so there it is the tile that keeps it, round the content alone.
+        var padding = new Thickness(titleBar ? 0 : outline.Padding * scale);
+        border.Padding = doubled ? default : padding;
+        second.Padding = doubled ? padding : default;
+
         border.Width = definition.Width;
         border.Height = definition.Height;
 
@@ -2790,15 +2848,15 @@ public sealed class DesktopWidgetService
         // silently missed the gauge, whose number SkiaSharp painted then rather than laid out. Each role now
         // carries its own face, applied where it is drawn.
 
-        if (border.Child is not LabeledTile tile) return;
+        if (TileOf(border) is not { } tile) return;
 
         tile.Title = definition.Title;
-        tile.TitleBrush = HexBrush.From(preset.Title.Color, 1);
+        tile.TitleBrush = PaintBrush.From(preset.Title.Color, 1);
 
         // Set on the tile so it inherits down to whatever inside does not paint itself — the clock, the
         // words of a caption. Where a reading IS judged, Paint writes the ramp over this, so the colour
         // here only ever shows where nothing has an opinion about the number.
-        tile.Foreground = HexBrush.From(preset.Value.Color, 1);
+        tile.Foreground = PaintBrush.From(preset.Value.Color, 1);
 
         tile.TitleFont = preset.Title.FontFamily;
         tile.TitleWeight = preset.Title.Weight;
@@ -2807,15 +2865,15 @@ public sealed class DesktopWidgetService
         tile.TitleAlign = preset.Title.Align;
         tile.TitlePlacement = preset.Title.Placement;
         tile.Box(
-            HexBrush.From(preset.Title.Background.Color, preset.Title.Background.Opacity),
-            HexBrush.From(preset.Title.Border.Color, preset.Title.Border.Opacity),
+            PaintBrush.From(preset.Title.Background.Color, preset.Title.Background.Opacity),
+            PaintBrush.From(preset.Title.Border.Color, preset.Title.Border.Opacity),
             preset.Title.Border.Thickness, preset.Title.Border.CornerRadius, preset.Title.Border.Padding,
             preset.Title.Gap);
 
-        // The panel's corner on the inside of its outline: WPF centres the stroke on the radius, so the inside edge
-        // is half a stroke tighter.
-        if (preset.Title.Bleed)
-            tile.Edges(preset.Border.Padding, preset.Border.CornerRadius - preset.Border.Thickness / 2);
+        // The panel's corner on the inside of its outlines, half a stroke tighter than the innermost one's.
+        var innermost = doubled ? second : border;
+        if (titleBar)
+            tile.Edges(outline.Padding, (innermost.CornerRadius.TopLeft - innermost.BorderThickness.Left / 2) / scale);
         else
             tile.NoEdges();
 
@@ -2823,12 +2881,12 @@ public sealed class DesktopWidgetService
     }
 
     /// <summary>
-    /// The widget's picture, read for its box and kept on the element — read again only when it no longer suits:
-    /// another file, or a box that has outgrown it or shrunk to under half of it. A resize re-dresses at every step,
-    /// and reading a photo at each would stall the drag.
+    /// The widget's picture, read for its box and kept on the element that draws it — the Backdrop's border, the
+    /// Picture's piece — read again only when it no longer suits: another file, or a box that has outgrown it or shrunk to
+    /// under half of it. A resize re-dresses at every step, and reading a photo at each would stall the drag.
     /// </summary>
-    private static System.Windows.Media.Imaging.BitmapSource? PictureFor(Border border, DesktopWidgetDefinition definition,
-        Size box)
+    private static System.Windows.Media.Imaging.BitmapSource? PictureFor(FrameworkElement border,
+        DesktopWidgetDefinition definition, Size box)
     {
         // Only a kind that takes one: a Backdrop turned into something else keeps its picture for if it is turned back,
         // but does not draw it.
@@ -2889,7 +2947,7 @@ public sealed class DesktopWidgetService
         {
             arc.ArcThickness = preset.Gauge.Thickness * scale;
             arc.ArcCorner = preset.Gauge.Corner * scale;
-            arc.TrackBrush = HexBrush.From(preset.Gauge.Track.Color, preset.Gauge.Track.Opacity);
+            arc.TrackBrush = PaintBrush.From(preset.Gauge.Track.Color, preset.Gauge.Track.Opacity);
         }
 
         if (piece is IGaugeStyle dial) dial.Sweep = preset.Gauge.Sweep;
@@ -2906,7 +2964,7 @@ public sealed class DesktopWidgetService
         // dresses.
         if (piece is IBarStyle bar)
             bar.BarLook = new BarLook(preset.Bar.Thickness * scale, preset.Bar.Corner * scale,
-                HexBrush.From(preset.Gauge.Track.Color, preset.Gauge.Track.Opacity),
+                PaintBrush.From(preset.Gauge.Track.Color, preset.Gauge.Track.Opacity),
                 preset.Bar.Block * scale, preset.Bar.BlockGap * scale, preset.Bar.Fill == BarShade.Gradient);
 
         // The Number's unit, and the notes that comment on its reading — in the title's colour and at its size, since
@@ -2919,7 +2977,7 @@ public sealed class DesktopWidgetService
 
         if (piece is INoteStyle note)
         {
-            note.NoteBrush = HexBrush.From(preset.Title.Color, preset.Title.Opacity);
+            note.NoteBrush = PaintBrush.From(preset.Title.Color, preset.Title.Opacity);
             note.NoteSize = preset.Title.Size * scale;
         }
 
@@ -2927,7 +2985,7 @@ public sealed class DesktopWidgetService
         // a number; and a legend names its readings in the title's face.
         if (piece is IPlotTextStyle plotText)
         {
-            plotText.HaloBrush = HexBrush.From(preset.Background.Color, preset.Background.Opacity);
+            plotText.HaloBrush = PaintBrush.First(preset.Background.Color, preset.Background.Opacity);
             plotText.TitleFont = preset.Title.FontFamily;
             plotText.TitleWeight = preset.Title.Weight;
         }
@@ -2935,17 +2993,25 @@ public sealed class DesktopWidgetService
         // A chart's limit lines and a bar's limit marks: the title's colour at half its strength, as the Number's marks
         // are — they comment on the reading and must never be read as one.
         if (piece is ILimitStyle limitStyle)
-            limitStyle.LimitBrush = HexBrush.From(preset.Title.Color, preset.Title.Opacity * 0.5);
+            limitStyle.LimitBrush = PaintBrush.First(preset.Title.Color, preset.Title.Opacity * 0.5);
 
         if (piece is ITextStyle text) text.Align = preset.Value.Align;
+
+        if (piece is IPictureStyle picture) picture.Paint = PaintBrush.From(preset.Value.Color, 1);
+
+        if (piece is IShapeStyle shape)
+        {
+            shape.Stroke = PaintBrush.From(preset.Shape.Stroke.Color, preset.Shape.Stroke.Opacity);
+            shape.Fill = PaintBrush.From(preset.Shape.Fill.Color, preset.Shape.Fill.Opacity);
+            shape.Thickness = preset.Shape.Thickness * scale;
+        }
 
         // And the sizes the piece fixes in its own drawing, which only the piece knows.
         if (piece is IScaledFigure figure) figure.FigureScale = scale;
     }
 
     /// <summary>
-    /// Clears the Sensor on the piece inside a built widget, so it unhooks itself. Mirrors the structure
-    /// Build produces: Border → LabeledTile → piece.
+    /// Clears the Sensor on the piece inside a built widget, so it unhooks itself.
     ///
     /// Matched by interface rather than by a switch over kinds. That switch was the one place a new widget
     /// could break without a compiler error: an unlisted kind simply would not match, and its piece would
@@ -2954,9 +3020,13 @@ public sealed class DesktopWidgetService
     /// </summary>
     public static void DetachSensor(UIElement widget)
     {
-        if (widget is Border { Child: LabeledTile { Tile: ISensorPiece piece } })
+        if (TileOf(widget) is { Tile: ISensorPiece piece })
             piece.Sensor = null;
     }
+
+    /// <summary>What Build makes of every widget: Border → Border → LabeledTile → piece. The first border is the panel
+    /// with its outline, the second the inner outline of a double border.</summary>
+    private static LabeledTile? TileOf(UIElement widget) => ((widget as Border)?.Child as Border)?.Child as LabeledTile;
 
     private void OnWidgetMoved(DesktopSurfaceService.Surface surface, UIElement element, double x, double y)
     {
@@ -3156,7 +3226,8 @@ public sealed class DesktopWidgetService
         // background for contrast: it carries its own backing panel, which the user can restyle.
         // A piece with something for the title's line — a list's total — hands it over here, once: it stays the
         // piece's to fill and to hide, so a re-dress has nothing to hand over again.
-        var widget = new Border { Child = new LabeledTile { Tile = piece, Aside = (piece as ITitleAside)?.Aside } };
+        var tile = new LabeledTile { Tile = piece, Aside = (piece as ITitleAside)?.Aside };
+        var widget = new WidgetPanel { Child = new Border { Child = tile } };
 
         Frame(widget, definition, preset, scale);
 

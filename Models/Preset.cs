@@ -98,6 +98,7 @@ public sealed class Preset : INotifyPropertyChanged
     public PresetNumber Number { get; set; } = new();
     public PresetTitle Title { get; set; } = new();
     public PresetText Value { get; set; } = new();
+    public PresetShape Shape { get; set; } = new();
 
     /// <summary>True for presets shipped inside the app. They can be duplicated but never overwritten, so a
     /// bad edit is always recoverable — and one of them is the app's own identity.</summary>
@@ -190,6 +191,11 @@ public sealed class Ramp
     public string Alert { get; set; } = "#FF6B35";
     public string Critical { get; set; } = "#FF4444";
 
+    /// <summary>One colour whatever the reading does. Read from the colours rather than stored: four equal stops is what
+    /// fixed MEANS, so there is no second fact that could disagree with them.</summary>
+    [JsonIgnore]
+    public bool IsFixed => Normal == Elevated && Elevated == Alert && Alert == Critical;
+
     /// <summary>Stands in when a preset names no ramp at all, so a malformed file still renders.</summary>
     public static Ramp Neutral => new();
 
@@ -222,8 +228,46 @@ public sealed class PresetBorder : PresetFill
     /// backing Border — and a section holding one number would only be a place to lose it.
     ///
     /// A preset that says how round the panel is and not how much room is inside it can style a gauge and
-    /// still crowd a stat, which is what a hardcoded 10 did to every preset ever written.</summary>
+    /// still crowd a stat, which is what a hardcoded 10 did to every preset ever written.
+    ///
+    /// Counted from inside the <see cref="Inner"/> outline when there is one, as CSS counts padding from inside a
+    /// border.</summary>
     public double Padding { get; set; } = 10;
+
+    /// <summary>A second outline inside this one — the double border of a Rainmeter panel (docs/cores-e-formas,
+    /// phase 3). None until it is given a thickness, so a preset written before draws as it did.</summary>
+    public PresetInnerBorder Inner { get; set; } = new();
+
+    /// <summary>A glow round the panel (docs/cores-e-formas, phase 3). None until it is given a size.</summary>
+    public PresetGlow Glow { get; set; } = new();
+}
+
+/// <summary>
+/// The panel's inner outline: a colour (a paint, as the outer one), how thick, and how far inside the outer one. No
+/// corner radius of its own — its corners follow the outer outline's, so the two stay concentric however round the
+/// panel is. A class of its own rather than a <see cref="PresetBorder"/>, which would bring a padding and corners that
+/// mean nothing here.
+/// </summary>
+public sealed class PresetInnerBorder : PresetFill
+{
+    public PresetInnerBorder() { Color = "#FFFFFF"; Opacity = 0.25; }
+
+    public double Thickness { get; set; }
+
+    /// <summary>From the inside edge of the outer outline to the outside edge of this one.</summary>
+    public double Gap { get; set; } = 3;
+}
+
+/// <summary>
+/// Light round the panel: a colour (a paint, as the outlines'), strongest along the panel's edge and gone
+/// <see cref="Size"/> away from it. Only outside, so none of it shows through a see-through panel. In black it is a soft
+/// shadow, which therefore has no section of its own.
+/// </summary>
+public sealed class PresetGlow : PresetFill
+{
+    public PresetGlow() { Color = "#FFFFFF"; Opacity = 0.5; }
+
+    public double Size { get; set; }
 }
 
 /// <summary>
@@ -293,7 +337,8 @@ public sealed class PresetTitle
     /// <summary>
     /// The box out to the panel's edge on its outer three sides, past the panel's padding — a title bar rather than
     /// a heading, as the printer's bleed runs a picture past the margin. Its outer corners then take the panel's own,
-    /// so it never pokes out of a rounded panel; the title's corner radius is left to the side facing the content.
+    /// so it never pokes out of a rounded panel; the title's corner radius and its outline are left to the side facing
+    /// the content.
     /// </summary>
     public bool Bleed { get; set; }
 }
@@ -314,6 +359,18 @@ public sealed class PresetTitleBorder : PresetFill
 
 // A note that applies to all four of these: none of them names a ramp. The SERIES does, and one thing
 // said in two places is a thing that ends up disagreeing with itself. What is left here is the shape.
+
+/// <summary>
+/// How a Shape is painted (docs/cores-e-formas, phase 2): its outline, what fills it and how thick the outline is at
+/// the kind's size. A shape represents nothing, so these are colours — paints, a gradient allowed — and not ramps,
+/// like the panel's own. What the shape IS (a line, an ellipse) is the widget's.
+/// </summary>
+public sealed class PresetShape
+{
+    public PresetFill Stroke { get; set; } = new() { Color = "#FFFFFF", Opacity = 0.6 };
+    public PresetFill Fill { get; set; } = new() { Color = "#FFFFFF", Opacity = 0.15 };
+    public double Thickness { get; set; } = 2;
+}
 
 public sealed class PresetGauge
 {
