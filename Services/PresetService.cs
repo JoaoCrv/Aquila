@@ -59,7 +59,8 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
         PropertyNameCaseInsensitive = true,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
-        Converters = { new JsonStringEnumConverter(), new DrawableNumber() },
+        // A choice is said by its name: a number is read as one whatever it is, and may stand for none of them.
+        Converters = { new JsonStringEnumConverter(allowIntegerValues: false), new DrawableNumber() },
     };
 
     /// <summary>

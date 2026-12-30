@@ -123,6 +123,14 @@ public sealed class PresetImportProperties
         Assert.True(Drawable(preset!));
     }
 
+    /// <summary>A choice given as a number is refused, as a name that is none of the choices always was. It was taken
+    /// whatever the number, and the property above drew such a file once in fifteen runs.</summary>
+    [Theory]
+    [InlineData("""{"id":"x","title":{"placement":1000000000}}""")]
+    [InlineData("""{"id":"x","title":{"placement":"1000000000"}}""")]
+    [InlineData("""{"id":"x","title":{"placement":"Diagonal"}}""")]
+    public void A_choice_that_is_none_of_them_is_refused(string json) => Assert.Null(Import(json));
+
     /// <summary>
     /// A preset written before titles had a box draws its titles as it did: no background, no outline, no padding,
     /// and four pixels from the content. Only the presets shipped with the app took the new heading. And an outline
