@@ -223,8 +223,31 @@ public sealed class PresetBorder : PresetFill
     /// backing Border — and a section holding one number would only be a place to lose it.
     ///
     /// A preset that says how round the panel is and not how much room is inside it can style a gauge and
-    /// still crowd a stat, which is what a hardcoded 10 did to every preset ever written.</summary>
+    /// still crowd a stat, which is what a hardcoded 10 did to every preset ever written.
+    ///
+    /// Counted from inside the <see cref="Inner"/> outline when there is one, as CSS counts padding from inside a
+    /// border.</summary>
     public double Padding { get; set; } = 10;
+
+    /// <summary>A second outline inside this one — the double border of a Rainmeter panel (docs/cores-e-formas,
+    /// phase 3). None until it is given a thickness, so a preset written before draws as it did.</summary>
+    public PresetInnerBorder Inner { get; set; } = new();
+}
+
+/// <summary>
+/// The panel's inner outline: a colour (a paint, as the outer one), how thick, and how far inside the outer one. No
+/// corner radius of its own — its corners follow the outer outline's, so the two stay concentric however round the
+/// panel is. A class of its own rather than a <see cref="PresetBorder"/>, which would bring a padding and corners that
+/// mean nothing here.
+/// </summary>
+public sealed class PresetInnerBorder : PresetFill
+{
+    public PresetInnerBorder() { Color = "#FFFFFF"; Opacity = 0.25; }
+
+    public double Thickness { get; set; }
+
+    /// <summary>From the inside edge of the outer outline to the outside edge of this one.</summary>
+    public double Gap { get; set; } = 3;
 }
 
 /// <summary>

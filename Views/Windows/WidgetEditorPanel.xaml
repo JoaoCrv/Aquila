@@ -1650,6 +1650,25 @@
                                 <controls:SliderField Minimum="0" Maximum="4" Step="1" Format="{}{0:F0} px"
                                                       Value="{Binding ViewModel.BorderThickness}"/>
                             </HeaderedContentControl>
+                            <!-- A second outline inside the first (docs/cores-e-formas, phase 3): its corners follow the
+                                 outer one's, and the padding is counted from inside it. -->
+                            <HeaderedContentControl Style="{StaticResource Line}" Header="Inner border">
+                                <StackPanel Orientation="Horizontal">
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.InnerBorderColor, Mode=TwoWay}"
+                                                         Swatches="{Binding ViewModel.Swatches}"/>
+                                    <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
+                                                          Value="{Binding ViewModel.InnerBorderOpacity}"/>
+                                </StackPanel>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource Line}" Header="Inner border thickness">
+                                <controls:SliderField Minimum="0" Maximum="4" Step="1" Format="{}{0:F0} px"
+                                                      Value="{Binding ViewModel.InnerBorderThickness}"/>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource Line}" Header="Gap between borders"
+                                                    Visibility="{Binding ViewModel.ShowsInnerGap, Converter={StaticResource BoolToVisibility}}">
+                                <controls:SliderField Minimum="0" Maximum="12" Step="1" Format="{}{0:F0} px"
+                                                      Value="{Binding ViewModel.InnerBorderGap}"/>
+                            </HeaderedContentControl>
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Corners">
                                 <controls:SliderField Minimum="0" Maximum="24" Format="{}{0:F0} px"
                                                       Value="{Binding ViewModel.CornerRadius}"/>

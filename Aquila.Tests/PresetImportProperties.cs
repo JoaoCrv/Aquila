@@ -109,6 +109,7 @@ public sealed class PresetImportProperties
     [InlineData("""{"id":"x","ramps":{"primary":{},"Primary":{"normal":"#FFF"}}}""")] // one name, two spellings
     [InlineData("""{"id":"x","shape":null}""")]                                     // the shape's paint, said as null
     [InlineData("""{"id":"x","shape":{"stroke":null,"fill":null}}""")]              // its outline and fill
+    [InlineData("""{"id":"x","border":{"inner":null}}""")]                         // the inner outline, said as null
     public void Known_hostile_files_import_drawable(string json)
     {
         var preset = Import(json);
@@ -135,6 +136,23 @@ public sealed class PresetImportProperties
         Assert.Equal(thickness, title.Border.Thickness);
         Assert.Equal(0, title.Border.CornerRadius);
         Assert.Equal(0, title.Border.Padding);
+    }
+
+    /// <summary>
+    /// A preset written before the double border draws one outline, and an inner one given only a thickness is three
+    /// pixels inside the outer and takes nothing else of the panel's: its padding and corners stay the outer one's.
+    /// </summary>
+    [Theory]
+    [InlineData("""{"id":"x","border":{"thickness":1}}""", 0)]
+    [InlineData("""{"id":"x","border":{"inner":{"thickness":2}}}""", 2)]
+    public void An_inner_outline_is_drawn_only_when_asked_for(string json, double thickness)
+    {
+        var border = Import(json)!.Border;
+
+        Assert.Equal(thickness, border.Inner.Thickness);
+        Assert.Equal(3, border.Inner.Gap);
+        Assert.Equal(10, border.Padding);
+        Assert.Equal(8, border.CornerRadius);
     }
 
     /// <summary>
@@ -175,7 +193,7 @@ public sealed class PresetImportProperties
         && p.Format == Preset.CurrentFormat
         && p.Ramps is { Count: > 0 }
         && p.Ramps.Values.All(r => r is not null)
-        && p.Background is not null && p.Border is not null && p.Line is not null && p.Bar is not null
+        && p.Background is not null && p.Border is { Inner: not null } && p.Line is not null && p.Bar is not null
         && p.Number is not null && p.Title is { Background: not null, Border: not null } && p.Value is not null
         && p.Gauge is { Track: not null }
         && p.Shape is { Stroke: not null, Fill: not null }

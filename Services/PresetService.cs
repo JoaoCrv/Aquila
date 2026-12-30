@@ -733,6 +733,7 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
         // dressed in it would have thrown — a preset someone shared, taking the desktop down.
         preset.Background ??= new();
         preset.Border ??= new();
+        preset.Border.Inner ??= new();
         preset.Gauge ??= new();
         preset.Gauge.Track ??= new PresetGauge().Track;
         preset.Line ??= new();

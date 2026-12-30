@@ -635,7 +635,7 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
                     offered.AddRange([ramp.Normal, ramp.Elevated, ramp.Alert, ramp.Critical]);
 
                 // A gradient offers the colours of its stops: a swatch is one colour.
-                foreach (var part in new[] { preset.Background.Color, preset.Border.Color, preset.Title.Color,
+                foreach (var part in new[] { preset.Background.Color, preset.Border.Color, preset.Border.Inner.Color, preset.Title.Color,
                              preset.Title.Background.Color, preset.Title.Border.Color, preset.Value.Color,
                              preset.Gauge.Track.Color, preset.Shape.Stroke.Color, preset.Shape.Fill.Color })
                     offered.AddRange(Paint.Read(part)?.Stops.Select(s => (s.Colour with { A = 255 }).Hex) ?? [part]);
@@ -656,6 +656,13 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     [ObservableProperty] private double _borderThickness;
     [ObservableProperty] private double _cornerRadius = 8;
     [ObservableProperty] private double _padding = 10;
+    [ObservableProperty] private string _innerBorderColor = "#FFFFFF";
+    [ObservableProperty] private double _innerBorderOpacity = 25;
+    [ObservableProperty] private double _innerBorderThickness;
+    [ObservableProperty] private double _innerBorderGap = 3;
+
+    /// <summary>The gap between the two outlines means something only while there is an inner one.</summary>
+    public bool ShowsInnerGap => InnerBorderThickness > 0;
 
     [ObservableProperty] private string _titleColor = "#FFFFFF";
     [ObservableProperty] private string _valueColor = "#FFFFFF";
@@ -667,6 +674,15 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     partial void OnBorderThicknessChanged(double value) => Dress();
     partial void OnCornerRadiusChanged(double value) => Dress();
     partial void OnPaddingChanged(double value) => Dress();
+    partial void OnInnerBorderColorChanged(string value) => Dress();
+    partial void OnInnerBorderOpacityChanged(double value) => Dress();
+    partial void OnInnerBorderGapChanged(double value) => Dress();
+
+    partial void OnInnerBorderThicknessChanged(double value)
+    {
+        OnPropertyChanged(nameof(ShowsInnerGap));
+        Dress();
+    }
 
     // The title's box — the panel's controls again, for the title's own (see PresetTitle.Background).
     [ObservableProperty] private double _titleGap = 4;
@@ -1077,6 +1093,10 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
             BorderOpacity = preset.Border.Opacity * 100;
             BorderThickness = preset.Border.Thickness;
             CornerRadius = preset.Border.CornerRadius;
+            InnerBorderColor = preset.Border.Inner.Color;
+            InnerBorderOpacity = preset.Border.Inner.Opacity * 100;
+            InnerBorderThickness = preset.Border.Inner.Thickness;
+            InnerBorderGap = preset.Border.Inner.Gap;
 
             ArcThickness = preset.Gauge.Thickness;
             ArcCorner = preset.Gauge.Corner;
@@ -1157,6 +1177,10 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
         preset.Border.Opacity = BorderOpacity / 100;
         preset.Border.Thickness = BorderThickness;
         preset.Border.CornerRadius = CornerRadius;
+        preset.Border.Inner.Color = InnerBorderColor;
+        preset.Border.Inner.Opacity = InnerBorderOpacity / 100;
+        preset.Border.Inner.Thickness = InnerBorderThickness;
+        preset.Border.Inner.Gap = InnerBorderGap;
 
         preset.Gauge.Thickness = ArcThickness;
         preset.Gauge.Corner = ArcCorner;
