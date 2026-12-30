@@ -1,4 +1,6 @@
 using System.IO;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Aquila.Models;
 using Aquila.Services;
 using FsCheck;
@@ -110,6 +112,9 @@ public sealed class PresetImportProperties
     [InlineData("""{"id":"x","shape":null}""")]                                     // the shape's paint, said as null
     [InlineData("""{"id":"x","shape":{"stroke":null,"fill":null}}""")]              // its outline and fill
     [InlineData("""{"id":"x","border":{"inner":null}}""")]                         // the inner outline, said as null
+    [InlineData("""{"id":"x","border":{"thickness":-1,"padding":-1,"cornerRadius":-1}}""")]   // sizes below nought
+    [InlineData("""{"id":"x","title":{"size":0},"value":{"size":0},"number":{"unitSize":0}}""")] // letters of no size
+    [InlineData("""{"id":"x","title":{"size":1e308},"bar":{"thickness":1e308}}""")]             // past any screen
     public void Known_hostile_files_import_drawable(string json)
     {
         var preset = Import(json);
@@ -185,8 +190,9 @@ public sealed class PresetImportProperties
             new SettingsService(NullLogger<SettingsService>.Instance),
             new NoticeService(NullLogger<NoticeService>.Instance));
 
-    /// <summary>What drawing a widget will touch without checking: every section, the gauge's track, and a ramp
-    /// for the first line — which <see cref="Preset.RampFor(string?, int)"/> must find.</summary>
+    /// <summary>What drawing a widget will touch without checking: every section, the gauge's track, a ramp for the
+    /// first line — which <see cref="Preset.RampFor(string?, int)"/> must find — and numbers WPF takes, since it throws
+    /// at a border below nought or a letter of no size.</summary>
     private static bool Drawable(Preset p) =>
         !string.IsNullOrWhiteSpace(p.Id)
         && !string.IsNullOrWhiteSpace(p.Name)
@@ -197,5 +203,15 @@ public sealed class PresetImportProperties
         && p.Number is not null && p.Title is { Background: not null, Border: not null } && p.Value is not null
         && p.Gauge is { Track: not null }
         && p.Shape is { Stroke: not null, Fill: not null }
+        && Numbers(JsonSerializer.SerializeToNode(p)).All(n => n is >= 0 and <= 1000)
+        && p.Title.Size >= 1 && p.Value.Size >= 1 && p.Number.UnitSize >= 1
         && p.RampFor(null, 0) is not null;
+
+    private static IEnumerable<double> Numbers(JsonNode? node) => node switch
+    {
+        JsonObject fields => fields.SelectMany(f => Numbers(f.Value)),
+        JsonArray items => items.SelectMany(Numbers),
+        JsonValue value when value.TryGetValue<double>(out var number) => [number],
+        _ => [],
+    };
 }

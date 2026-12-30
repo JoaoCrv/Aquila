@@ -59,8 +59,22 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
         PropertyNameCaseInsensitive = true,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
-        Converters = { new JsonStringEnumConverter() },
+        Converters = { new JsonStringEnumConverter(), new DrawableNumber() },
     };
+
+    /// <summary>
+    /// Every number in a preset is a size or an opacity, and a preset is a file anyone can write. WPF throws at one below
+    /// nought or past any screen as the first widget wearing it is drawn, which closes the app — at every start, once
+    /// that widget is saved. So all of them are held, where they are read, to what can be drawn.
+    /// </summary>
+    private sealed class DrawableNumber : JsonConverter<double>
+    {
+        public override double Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+            Math.Clamp(reader.GetDouble(), 0, 1000);
+
+        public override void Write(Utf8JsonWriter writer, double value, JsonSerializerOptions options) =>
+            writer.WriteNumberValue(value);
+    }
 
     private static readonly JsonSerializerOptions _write = new()
     {
@@ -746,6 +760,11 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
         preset.Shape ??= new();
         preset.Shape.Stroke ??= new PresetShape().Stroke;
         preset.Shape.Fill ??= new PresetShape().Fill;
+
+        // And a letter has some size, or WPF will not draw it.
+        preset.Title.Size = Math.Max(1, preset.Title.Size);
+        preset.Value.Size = Math.Max(1, preset.Value.Size);
+        preset.Number.UnitSize = Math.Max(1, preset.Number.UnitSize);
 
         if (preset.Ramps.Count == 0)
         {
