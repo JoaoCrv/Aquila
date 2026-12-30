@@ -74,9 +74,7 @@ public partial class RampRow : ObservableObject
         _alert = ramp.Alert;
         _critical = ramp.Critical;
 
-        // Read from the colours themselves rather than stored: four equal stops is what fixed MEANS, so
-        // there is no second fact that could disagree with them.
-        _fixed = ramp.Normal == ramp.Elevated && ramp.Elevated == ramp.Alert && ramp.Alert == ramp.Critical;
+        _fixed = ramp.IsFixed;
     }
 
     /// <summary>
@@ -613,15 +611,12 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     // --- Appearance. These write into the PRESET, so they change every widget wearing it. ---
 
     /// <summary>
-    /// The colours a picker offers first: the ones this preset already uses, then a few neutrals.
+    /// The colours this preset already uses, its main one first: most of building a preset is matching what is
+    /// already in it — a second ramp that belongs beside the first, a border that picks up the background.
     ///
-    /// Its own first because most of building a preset is matching what is already in it — a second ramp
-    /// that belongs beside the first, a border that picks up the background. A generic rainbow answers a
-    /// question nobody asked.
-    ///
-    /// Rebuilt on demand rather than kept, and raised only when the preset changes rather than on every
-    /// edit: a list that reshuffled itself under the pointer while a colour was being dragged would be
-    /// worse than one that is a few minutes out of date.
+    /// Worked out when asked, which a <see cref="Controls.ColorField"/> does each time it opens. Raised only when the
+    /// preset changes rather than on every edit: a list that reshuffled itself under the pointer while a colour was
+    /// being dragged would be worse than none.
     /// </summary>
     public IReadOnlyList<string> Swatches
     {
@@ -641,13 +636,9 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
                     offered.AddRange(Paint.Read(part)?.Stops.Select(s => (s.Colour with { A = 255 }).Hex) ?? [part]);
             }
 
-            offered.AddRange(Neutrals);
             return [.. offered.Distinct(StringComparer.OrdinalIgnoreCase)];
         }
     }
-
-    private static readonly string[] Neutrals =
-        ["#000000", "#1E1E1E", "#2E3B4E", "#8A8886", "#FFFFFF"];
 
     [ObservableProperty] private string _backgroundColor = "#000000";
     [ObservableProperty] private double _backgroundOpacity = 60;
@@ -872,11 +863,9 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     }
 
     /// <summary>
-    /// Adds a ramp, starting from the one on screen.
-    ///
-    /// A second series usually wants a variation on the first rather than an unrelated colour, and a ramp
-    /// that begins as a copy is one edit away from being right — where one that begins as the default blue
-    /// is four.
+    /// Adds a ramp for one more line, ready to be used: a calm colour of its own, which goes with the first ramp's and is
+    /// told from all there are, and the first one's alarms, which say the same on every line. Where the first is a
+    /// fixed colour, so is this.
     /// </summary>
     [RelayCommand]
     private void AddRamp()
@@ -886,16 +875,16 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
         var preset = presets.Draft(chosen);
         var name = FreeRampName(preset);
 
-        // From the last one rather than from blue: a second series usually wants a variation on the
-        // first, and a ramp that starts as a copy is one edit from right where a default is four.
-        var last = preset.Ramps.Values.LastOrDefault() ?? Ramp.Neutral;
+        var first = preset.Ramps.Values.FirstOrDefault() ?? Ramp.Neutral;
+        var used = preset.Ramps.Values.Select(r => Paint.Read(r.Normal)?.Stops[0].Colour).OfType<Rgba>().ToList();
+        var normal = used.Count > 0 ? Palette.Next(used).Hex : first.Normal;
 
         preset.Ramps[name] = new Ramp
         {
-            Normal = last.Normal,
-            Elevated = last.Elevated,
-            Alert = last.Alert,
-            Critical = last.Critical,
+            Normal = normal,
+            Elevated = first.IsFixed ? normal : first.Elevated,
+            Alert = first.IsFixed ? normal : first.Alert,
+            Critical = first.IsFixed ? normal : first.Critical,
         };
 
         ReadRamps(preset);
@@ -923,7 +912,7 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     {
         if (!preset.Ramps.ContainsKey("secondary")) return "secondary";
 
-        for (var n = 3; ; n++)
+        for (var n = preset.Ramps.Count + 1; ; n++)
             if (!preset.Ramps.ContainsKey($"ramp {n}")) return $"ramp {n}";
     }
 

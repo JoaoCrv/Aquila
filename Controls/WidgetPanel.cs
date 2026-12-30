@@ -9,6 +9,7 @@ namespace Aquila.Controls;
 /// <summary>
 /// The panel a desktop widget sits in: a Border that can glow, and that can be drawn once and kept. The glow is drawn
 /// outside the widget's box and takes none of its room, so a widget keeps its size and its place when it is given one.
+/// In black it is a soft shadow, which is what the editor's colour window has of it.
 /// </summary>
 public sealed class WidgetPanel : Border
 {

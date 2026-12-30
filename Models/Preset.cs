@@ -191,6 +191,11 @@ public sealed class Ramp
     public string Alert { get; set; } = "#FF6B35";
     public string Critical { get; set; } = "#FF4444";
 
+    /// <summary>One colour whatever the reading does. Read from the colours rather than stored: four equal stops is what
+    /// fixed MEANS, so there is no second fact that could disagree with them.</summary>
+    [JsonIgnore]
+    public bool IsFixed => Normal == Elevated && Elevated == Alert && Alert == Critical;
+
     /// <summary>Stands in when a preset names no ramp at all, so a malformed file still renders.</summary>
     public static Ramp Neutral => new();
 
