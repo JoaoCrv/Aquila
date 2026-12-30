@@ -116,6 +116,22 @@ public sealed class BarProperties
         Assert.Equal(new Rect(8, 0, 4, 90), BarGeometry.Track(new Size(20, 90), 4, Orientation.Vertical));
     }
 
+    /// <summary>A bar thicker than its room is as thick as the room, never past it: sixteen cores standing in a preset
+    /// with a thick bar were each cut at their column's edge, with half of their corners gone.</summary>
+    [Property]
+    public Property A_track_never_leaves_its_room() =>
+        Prop.ForAll(Gen.Choose(0, 400).Two().ToArbitrary(), Gen.Choose(0, 400).ToArbitrary(),
+            Gen.Elements(Orientation.Horizontal, Orientation.Vertical).ToArbitrary(), (room, thickness, orientation) =>
+            {
+                var (width, height) = room;
+                var track = BarGeometry.Track(new Size(width, height), thickness, orientation);
+                var across = orientation == Orientation.Horizontal ? track.Height : track.Width;
+                var most = orientation == Orientation.Horizontal ? height : width;
+
+                return track.Left >= 0 && track.Top >= 0 && track.Right <= width && track.Bottom <= height
+                       && across == Math.Min(thickness, most);
+            });
+
     /// <summary>A bar whose thickness is NaN is as thick as its room — a core's bar, as wide as its column.</summary>
     [Fact]
     public void A_bar_without_a_thickness_takes_its_room()
