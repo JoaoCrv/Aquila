@@ -186,12 +186,9 @@ public partial class LabeledTile : UserControl, IScaledFigure
     private (double Inset, double Corner)? _edges;
 
     /// <summary>
-    /// Takes the box out to the panel's edge — see <see cref="PresetTitle.Bleed"/>: how far in the panel's padding sets
-    /// the tile, and how round the panel's corners are on the inside. Null keeps the box within the padding, as every
-    /// title was. Unscaled, like <see cref="Box"/>.
-    ///
-    /// The tile cannot see the panel, so it is told; and it reaches the edge with negative margins, which WPF draws
-    /// past the tile's own bounds — nothing between the tile and the panel clips.
+    /// The title's box out to the panel's edges — see <see cref="PresetTitle.Bleed"/>. The panel then has no padding of
+    /// its own: the tile is told it, to keep round the content, and how round the panel's corners are on the inside.
+    /// Unscaled, like <see cref="Box"/>.
     /// </summary>
     public void Edges(double inset, double corner)
     {
@@ -253,12 +250,20 @@ public partial class LabeledTile : UserControl, IScaledFigure
         var (background, border, thickness, corner, padding, gap) = _box;
         TitleBox.Background = background;
         TitleBox.BorderBrush = border;
-        TitleBox.BorderThickness = new Thickness(thickness).Scaled(_figureScale);
         TitleBox.Padding = new Thickness(padding).Scaled(_figureScale);
 
-        // Out to the panel's edge, the three outer sides go back by the panel's padding and their corners become the
-        // panel's; the side facing the content keeps the title's own. Within the padding, every corner is the title's.
-        var (inset, outer) = _edges ?? (0d, corner);
+        // Out to the panel's edges, the three outer sides take the panel's corners, and the title's outline is left only
+        // where it faces the content, as a title bar's is: the panel has its own round the rest. Within the padding,
+        // every side and every corner is the title's.
+        var (inset, outer, side) = _edges is { } edges ? (edges.Inset, edges.Corner, 0d) : (0d, corner, thickness);
+
+        TitleBox.BorderThickness = (TitlePlacement switch
+        {
+            TitlePlacement.Bottom => new Thickness(side, thickness, side, side),
+            TitlePlacement.Left   => new Thickness(side, side, thickness, side),
+            TitlePlacement.Right  => new Thickness(thickness, side, side, side),
+            _                     => new Thickness(side, side, side, thickness),
+        }).Scaled(_figureScale);
 
         TitleBox.CornerRadius = (TitlePlacement switch
         {
@@ -272,19 +277,31 @@ public partial class LabeledTile : UserControl, IScaledFigure
         // clear of what it heads instead of touching it.
         TitleBox.Margin = (TitlePlacement switch
         {
-            TitlePlacement.Bottom => new Thickness(-inset, gap, -inset, -inset),
-            TitlePlacement.Left   => new Thickness(-inset, -inset, gap, -inset),
-            TitlePlacement.Right  => new Thickness(gap, -inset, -inset, -inset),
-            _                     => new Thickness(-inset, -inset, -inset, gap),
+            TitlePlacement.Bottom => new Thickness(0, gap, 0, 0),
+            TitlePlacement.Left   => new Thickness(0, 0, gap, 0),
+            TitlePlacement.Right  => new Thickness(gap, 0, 0, 0),
+            _                     => new Thickness(0, 0, 0, gap),
+        }).Scaled(_figureScale);
+
+        // The padding the panel leaves to the content while the title is out at its edges — none on the title's own side,
+        // where the gap is the distance.
+        var near = TitleBox.Visibility == Visibility.Visible ? 0 : inset;
+        Body.Margin = (TitlePlacement switch
+        {
+            TitlePlacement.Bottom => new Thickness(inset, inset, inset, near),
+            TitlePlacement.Left   => new Thickness(near, inset, inset, inset),
+            TitlePlacement.Right  => new Thickness(inset, inset, near, inset),
+            _                     => new Thickness(inset, near, inset, inset),
         }).Scaled(_figureScale);
 
         // The aside keeps a gap from the title's end so a long title's ellipsis never runs into it. Above or below,
         // the two share a line and their bottoms meet, which is as near as two sizes of text get to sharing a
-        // baseline; beside, the aside goes under the title and the box is centred as the title alone was.
+        // baseline; beside, the aside goes under the title and the box is centred as the title alone was — or as tall as
+        // the panel, out to its edges.
         var sideways = TitlePlacement is TitlePlacement.Left or TitlePlacement.Right;
 
         DockPanel.SetDock(AsideHost, sideways ? Dock.Bottom : Dock.Right);
-        TitleBox.VerticalAlignment = sideways ? VerticalAlignment.Center : VerticalAlignment.Stretch;
+        TitleBox.VerticalAlignment = sideways && _edges is null ? VerticalAlignment.Center : VerticalAlignment.Stretch;
         TitleText.VerticalAlignment = sideways ? VerticalAlignment.Center : VerticalAlignment.Bottom;
 
         AsideHost.Margin = (sideways ? new Thickness(0, 2, 0, 0) : new Thickness(8, 0, 0, 0)).Scaled(_figureScale);

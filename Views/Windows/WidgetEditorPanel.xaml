@@ -2078,7 +2078,7 @@
                                     <StackPanel>
                                         <TextBlock Text="Reaches the panel's edges"/>
                                         <TextBlock Style="{StaticResource SettingHint}"
-                                                   Text="Past the panel's padding on the outer sides, with the panel's corners there — a title bar."/>
+                                                   Text="Past the panel's padding on the outer sides, with the panel's corners there — a title bar. Its border is then only the line towards the content."/>
                                     </StackPanel>
                                 </HeaderedContentControl.Header>
                                 <ui:ToggleSwitch AutomationProperties.Name="Box reaches the panel's edges"

@@ -2806,14 +2806,16 @@ public sealed class DesktopWidgetService
         var outline = kind.Framed ? preset.Border : NoOutline;
         var inner = outline.Inner;
         var doubled = inner.Thickness > 0;
+        var titleBar = kind.Framed && preset.Title.Bleed;
 
-        // Two outlines can lie against each other, so they are drawn in whole pixels, as the kit's windows draw
-        // everything: on the desktop each would cover a part of the same one, and the panel would show between them as a
-        // hairline. What is there is never rounded away.
+        // Two outlines, or an outline and a title bar, lie against each other, so they are drawn in whole pixels, as the
+        // kit's windows draw everything: on the desktop each would cover a part of the same one, and the panel would show
+        // between them as a hairline. What is there is never rounded away.
+        var whole = doubled || titleBar;
         border.ClearValue(FrameworkElement.UseLayoutRoundingProperty);
         border.ClearValue(UIElement.SnapsToDevicePixelsProperty);
-        if (doubled) border.UseLayoutRounding = border.SnapsToDevicePixels = true;
-        double Sized(double size) => size > 0 ? Math.Max(doubled ? 1 : 0, size * scale) : 0;
+        if (whole) border.UseLayoutRounding = border.SnapsToDevicePixels = true;
+        double Sized(double size) => size > 0 ? Math.Max(whole ? 1 : 0, size * scale) : 0;
 
         border.BorderBrush = PaintBrush.From(outline.Color, outline.Opacity);
         border.BorderThickness = new Thickness(Sized(outline.Thickness));
@@ -2828,8 +2830,9 @@ public sealed class DesktopWidgetService
         second.CornerRadius = new CornerRadius(Math.Max(0, border.CornerRadius.TopLeft
             - border.BorderThickness.Left / 2 - second.Margin.Left - second.BorderThickness.Left / 2));
 
-        // The padding is counted from inside both, as CSS counts it from inside a border.
-        var padding = new Thickness(outline.Padding * scale);
+        // The padding is counted from inside both, as CSS counts it from inside a border. A title bar lies against the
+        // outline, so there it is the tile that keeps it, round the content alone.
+        var padding = new Thickness(titleBar ? 0 : outline.Padding * scale);
         border.Padding = doubled ? default : padding;
         second.Padding = doubled ? padding : default;
 
@@ -2864,8 +2867,8 @@ public sealed class DesktopWidgetService
 
         // The panel's corner on the inside of its outlines, half a stroke tighter than the innermost one's.
         var innermost = doubled ? second : border;
-        if (preset.Title.Bleed)
-            tile.Edges(preset.Border.Padding, (innermost.CornerRadius.TopLeft - innermost.BorderThickness.Left / 2) / scale);
+        if (titleBar)
+            tile.Edges(outline.Padding, (innermost.CornerRadius.TopLeft - innermost.BorderThickness.Left / 2) / scale);
         else
             tile.NoEdges();
 

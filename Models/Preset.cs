@@ -317,7 +317,8 @@ public sealed class PresetTitle
     /// <summary>
     /// The box out to the panel's edge on its outer three sides, past the panel's padding — a title bar rather than
     /// a heading, as the printer's bleed runs a picture past the margin. Its outer corners then take the panel's own,
-    /// so it never pokes out of a rounded panel; the title's corner radius is left to the side facing the content.
+    /// so it never pokes out of a rounded panel; the title's corner radius and its outline are left to the side facing
+    /// the content.
     /// </summary>
     public bool Bleed { get; set; }
 }

@@ -15,7 +15,7 @@
          nothing else, as it always was. -->
     <DockPanel x:Name="Root" LastChildFill="True">
         <Border x:Name="TitleBox" DockPanel.Dock="Top" Margin="0,0,0,4">
-            <DockPanel LastChildFill="True">
+            <DockPanel LastChildFill="True" VerticalAlignment="Center">
                 <ContentPresenter x:Name="AsideHost" DockPanel.Dock="Right" VerticalAlignment="Bottom"/>
                 <TextBlock x:Name="TitleText"
                            VerticalAlignment="Center"
