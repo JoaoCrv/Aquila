@@ -2796,9 +2796,10 @@ public sealed class DesktopWidgetService
         var colour = PaintBrush.From(preset.Background.Color, preset.Background.Opacity);
         var inside = Math.Max(0, preset.Border.Thickness * scale * 2);
         var box = new Size(Math.Max(0, definition.Width - inside), Math.Max(0, definition.Height - inside));
-        border.Background = kind.Framed && PictureFor(border, definition, box) is { } picture
-            ? Pictures.Over(colour, picture, box, definition.ImageFit, definition.ImageOpacity)
-            : colour;
+        var picture = kind.Framed ? PictureFor(border, definition, box) : null;
+        border.Background = picture is null ? colour
+            : Pictures.Over(colour, picture, box, definition.ImageFit, definition.ImageOpacity);
+        border.Kept = picture is not null;
 
         // A kind with no panel: the figure alone. Transparent rather than nothing, so its whole box can still be
         // chosen and dragged in edit mode, as every widget's is.

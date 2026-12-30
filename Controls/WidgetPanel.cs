@@ -7,8 +7,8 @@ using Aquila.Helpers;
 namespace Aquila.Controls;
 
 /// <summary>
-/// The panel a desktop widget sits in: a Border that can glow. The glow is drawn outside the widget's box and takes none
-/// of its room, so a widget keeps its size and its place when it is given one.
+/// The panel a desktop widget sits in: a Border that can glow, and that can be drawn once and kept. The glow is drawn
+/// outside the widget's box and takes none of its room, so a widget keeps its size and its place when it is given one.
 /// </summary>
 public sealed class WidgetPanel : Border
 {
@@ -34,15 +34,42 @@ public sealed class WidgetPanel : Border
         set => SetValue(GlowSizeProperty, value);
     }
 
+    /// <summary>
+    /// Drawn once and kept, for a panel with a photo on it: whatever moves over a panel has it drawn again at every frame,
+    /// and a photo over a whole page was nearly half of what that page cost (measured 2026-12-30). Read back pixel for
+    /// pixel, which is what makes it cheap, so it looks the same.
+    /// </summary>
+    public bool Kept
+    {
+        get => CacheMode is not null;
+        set
+        {
+            if (value == Kept) return;
+            CacheMode = value ? new BitmapCache(Enlarged(VisualTreeHelper.GetDpi(this))) { SnapsToDevicePixels = true } : null;
+            RenderOptions.SetBitmapScalingMode(this, value ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.Unspecified);
+        }
+    }
+
+    // WPF keeps it at the primary screen's scale, whichever screen it is on.
+    private static readonly double Primary = VisualTreeHelper.GetDpi(new DrawingVisual()).DpiScaleX;
+    private static double Enlarged(DpiScale screen) => screen.DpiScaleX / Primary;
+
+    protected override void OnDpiChanged(DpiScale before, DpiScale now)
+    {
+        base.OnDpiChanged(before, now);
+        if (CacheMode is BitmapCache kept) kept.RenderAtScale = Enlarged(now);
+    }
+
     protected override void OnRender(DrawingContext drawing)
     {
         if (GlowSize > 0 && Glow is { } glow)
         {
-            // WPF centres an outline on the corner radius, so the panel's own corner is half a stroke rounder.
+            // WPF centres an outline on the corner radius, so the panel's own corner is half a stroke rounder. The glow
+            // reaches whole pixels out, or a kept panel, which counts from the glow's edge, would fall between them.
             var box = new Rect(RenderSize);
             var radius = CornerRadius.TopLeft > 0 ? CornerRadius.TopLeft + BorderThickness.Left / 2 : 0;
-            Draw.Glow(drawing, box, radius, GlowSize, PaintBrush.Across(glow, box),
-                1 / VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            var pixel = 1 / VisualTreeHelper.GetDpi(this).PixelsPerDip;
+            Draw.Glow(drawing, box, radius, Math.Round(GlowSize / pixel) * pixel, PaintBrush.Across(glow, box), pixel);
         }
 
         base.OnRender(drawing);
