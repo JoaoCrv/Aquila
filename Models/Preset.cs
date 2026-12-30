@@ -232,6 +232,9 @@ public sealed class PresetBorder : PresetFill
     /// <summary>A second outline inside this one — the double border of a Rainmeter panel (docs/cores-e-formas,
     /// phase 3). None until it is given a thickness, so a preset written before draws as it did.</summary>
     public PresetInnerBorder Inner { get; set; } = new();
+
+    /// <summary>A glow round the panel (docs/cores-e-formas, phase 3). None until it is given a size.</summary>
+    public PresetGlow Glow { get; set; } = new();
 }
 
 /// <summary>
@@ -248,6 +251,18 @@ public sealed class PresetInnerBorder : PresetFill
 
     /// <summary>From the inside edge of the outer outline to the outside edge of this one.</summary>
     public double Gap { get; set; } = 3;
+}
+
+/// <summary>
+/// Light round the panel: a colour (a paint, as the outlines'), strongest along the panel's edge and gone
+/// <see cref="Size"/> away from it. Only outside, so none of it shows through a see-through panel. In black it is a soft
+/// shadow, which therefore has no section of its own.
+/// </summary>
+public sealed class PresetGlow : PresetFill
+{
+    public PresetGlow() { Color = "#FFFFFF"; Opacity = 0.5; }
+
+    public double Size { get; set; }
 }
 
 /// <summary>

@@ -1669,6 +1669,25 @@
                                 <controls:SliderField Minimum="0" Maximum="12" Step="1" Format="{}{0:F0} px"
                                                       Value="{Binding ViewModel.InnerBorderGap}"/>
                             </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource Line}">
+                                <HeaderedContentControl.Header>
+                                    <StackPanel>
+                                        <TextBlock Text="Glow"/>
+                                        <TextBlock Style="{StaticResource SettingHint}"
+                                                   Text="Around the panel. In black, a soft shadow."/>
+                                    </StackPanel>
+                                </HeaderedContentControl.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <controls:ColorField Gradients="True" Color="{Binding ViewModel.GlowColor, Mode=TwoWay}"
+                                                         Swatches="{Binding ViewModel.Swatches}"/>
+                                    <controls:SliderField Minimum="0" Maximum="100" Format="{}{0:F0}%"
+                                                          Value="{Binding ViewModel.GlowOpacity}"/>
+                                </StackPanel>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource Line}" Header="Glow size">
+                                <controls:SliderField Minimum="0" Maximum="40" Step="1" Format="{}{0:0 px;;Off}"
+                                                      Value="{Binding ViewModel.GlowSize}"/>
+                            </HeaderedContentControl>
                             <HeaderedContentControl Style="{StaticResource Line}" Header="Corners">
                                 <controls:SliderField Minimum="0" Maximum="24" Format="{}{0:F0} px"
                                                       Value="{Binding ViewModel.CornerRadius}"/>

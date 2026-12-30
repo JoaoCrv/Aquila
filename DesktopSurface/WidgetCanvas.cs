@@ -65,7 +65,7 @@ internal sealed class WidgetCanvas : AdornerDecorator
     /// <summary>The room widgets are held in, in DIPs from the canvas's origin.</summary>
     public Size Limit { get; set; }
 
-    /// <summary>What the widgets cover, in canvas coordinates — empty with none.</summary>
+    /// <summary>What the widgets cover, in canvas coordinates, a glow round one included — empty with none.</summary>
     public Rect Extent => _surface.Extent;
 
     /// <summary>Raised from the canvas's arrange when <see cref="Extent"/> changed. Do not resize a window from inside
@@ -137,10 +137,20 @@ internal sealed class WidgetCanvas : AdornerDecorator
             foreach (UIElement child in InternalChildren)
             {
                 if (child.Visibility == Visibility.Collapsed) continue;
-                far.Width = Math.Max(far.Width, WidgetCanvas.GetLeft(child) + child.DesiredSize.Width);
-                far.Height = Math.Max(far.Height, WidgetCanvas.GetTop(child) + child.DesiredSize.Height);
+                var drawn = Drawn(child);
+                far.Width = Math.Max(far.Width, drawn.Right);
+                far.Height = Math.Max(far.Height, drawn.Bottom);
             }
             return far;
+        }
+
+        /// <summary>A widget's box and whatever it draws past it: a glow stands outside.</summary>
+        private static Rect Drawn(UIElement child)
+        {
+            var drawn = new Rect(child.DesiredSize);
+            drawn.Union(VisualTreeHelper.GetContentBounds(child));
+            drawn.Offset(WidgetCanvas.GetLeft(child), WidgetCanvas.GetTop(child));
+            return drawn;
         }
 
         protected override Size ArrangeOverride(Size arrangeSize)
@@ -151,7 +161,7 @@ internal sealed class WidgetCanvas : AdornerDecorator
             foreach (UIElement child in InternalChildren)
             {
                 if (child.Visibility == Visibility.Collapsed) continue;
-                extent.Union(new Rect(new Point(WidgetCanvas.GetLeft(child), WidgetCanvas.GetTop(child)), child.DesiredSize));
+                extent.Union(Drawn(child));
             }
 
             if (extent != Extent)

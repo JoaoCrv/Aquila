@@ -112,6 +112,7 @@ public sealed class PresetImportProperties
     [InlineData("""{"id":"x","shape":null}""")]                                     // the shape's paint, said as null
     [InlineData("""{"id":"x","shape":{"stroke":null,"fill":null}}""")]              // its outline and fill
     [InlineData("""{"id":"x","border":{"inner":null}}""")]                         // the inner outline, said as null
+    [InlineData("""{"id":"x","border":{"glow":null}}""")]                          // the glow, said as null
     [InlineData("""{"id":"x","border":{"thickness":-1,"padding":-1,"cornerRadius":-1}}""")]   // sizes below nought
     [InlineData("""{"id":"x","title":{"size":0},"value":{"size":0},"number":{"unitSize":0}}""")] // letters of no size
     [InlineData("""{"id":"x","title":{"size":1e308},"bar":{"thickness":1e308}}""")]             // past any screen
@@ -160,6 +161,19 @@ public sealed class PresetImportProperties
         Assert.Equal(8, border.CornerRadius);
     }
 
+    /// <summary>A preset written before the glow has none, and one given only a size glows in half-strength white. None of
+    /// the built-ins glows: it is the user's to turn on.</summary>
+    [Theory]
+    [InlineData("""{"id":"x","border":{"thickness":1}}""", 0)]
+    [InlineData("""{"id":"x","border":{"glow":{"size":16}}}""", 16)]
+    public void A_panel_glows_only_when_asked_to(string json, double size)
+    {
+        var glow = Import(json)!.Border.Glow;
+
+        Assert.Equal((size, "#FFFFFF", 0.5), (glow.Size, glow.Color, glow.Opacity));
+        Assert.All(BuiltIns(), builtIn => Assert.Equal(0, builtIn.Preset!.Border.Glow.Size));
+    }
+
     /// <summary>
     /// A bar's blocks survive an export and an import (docs/widget-barras), and a preset written when it said where the
     /// meter's number went still reads — "layout" is kept, unread. Absent, a bar is drawn whole, two pixels apart if it
@@ -199,7 +213,7 @@ public sealed class PresetImportProperties
         && p.Format == Preset.CurrentFormat
         && p.Ramps is { Count: > 0 }
         && p.Ramps.Values.All(r => r is not null)
-        && p.Background is not null && p.Border is { Inner: not null } && p.Line is not null && p.Bar is not null
+        && p.Background is not null && p.Border is { Inner: not null, Glow: not null } && p.Line is not null && p.Bar is not null
         && p.Number is not null && p.Title is { Background: not null, Border: not null } && p.Value is not null
         && p.Gauge is { Track: not null }
         && p.Shape is { Stroke: not null, Fill: not null }

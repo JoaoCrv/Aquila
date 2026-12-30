@@ -748,6 +748,7 @@ public sealed class PresetService(ILogger<PresetService> logger, SettingsService
         preset.Background ??= new();
         preset.Border ??= new();
         preset.Border.Inner ??= new();
+        preset.Border.Glow ??= new();
         preset.Gauge ??= new();
         preset.Gauge.Track ??= new PresetGauge().Track;
         preset.Line ??= new();

@@ -2243,7 +2243,7 @@ public sealed class DesktopWidgetService
         var element = _byElement.FirstOrDefault(pair => pair.Value == definition).Key;
 
         // No element yet — a widget that has just been given its first reading has nothing to re-dress.
-        if (element is not Border border)
+        if (element is not WidgetPanel border)
         {
             RefreshWidget(definition);
             return;
@@ -2788,7 +2788,7 @@ public sealed class DesktopWidgetService
     /// The frame's sizes are the preset's, so they grow with the widget like the piece's do: a panel twice the
     /// size with the same ten pixels of padding and the same corners is a different shape, not a bigger one.
     /// </summary>
-    private static void Frame(Border border, DesktopWidgetDefinition definition, Preset preset, double scale)
+    private static void Frame(WidgetPanel border, DesktopWidgetDefinition definition, Preset preset, double scale)
     {
         // A Backdrop's picture lies over the preset's colour, inside the outline: the background is what WPF draws there.
         // A Picture has no panel, and draws its own (Content).
@@ -2819,7 +2819,11 @@ public sealed class DesktopWidgetService
 
         border.BorderBrush = PaintBrush.From(outline.Color, outline.Opacity);
         border.BorderThickness = new Thickness(Sized(outline.Thickness));
-        border.CornerRadius = new CornerRadius(Math.Max(0, outline.CornerRadius * scale));
+        // At most a half circle, as CSS has it: past half the panel WPF draws an ellipse, which no glow could follow.
+        var roundest = (Math.Min(definition.Width, definition.Height) - border.BorderThickness.Left) / 2;
+        border.CornerRadius = new CornerRadius(Math.Max(0, Math.Min(outline.CornerRadius * scale, roundest)));
+        border.Glow = PaintBrush.From(outline.Glow.Color, outline.Glow.Opacity);
+        border.GlowSize = outline.Glow.Size * scale;
 
         // The inner outline, a gap inside the outer one. Its corners keep the outer one's centre: WPF draws an outline
         // centred on the corner radius, so a line further in has a radius that much smaller.
@@ -3222,7 +3226,7 @@ public sealed class DesktopWidgetService
         // A piece with something for the title's line — a list's total — hands it over here, once: it stays the
         // piece's to fill and to hide, so a re-dress has nothing to hand over again.
         var tile = new LabeledTile { Tile = piece, Aside = (piece as ITitleAside)?.Aside };
-        var widget = new Border { Child = new Border { Child = tile } };
+        var widget = new WidgetPanel { Child = new Border { Child = tile } };
 
         Frame(widget, definition, preset, scale);
 

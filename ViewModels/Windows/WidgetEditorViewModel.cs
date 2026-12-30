@@ -635,8 +635,8 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
                     offered.AddRange([ramp.Normal, ramp.Elevated, ramp.Alert, ramp.Critical]);
 
                 // A gradient offers the colours of its stops: a swatch is one colour.
-                foreach (var part in new[] { preset.Background.Color, preset.Border.Color, preset.Border.Inner.Color, preset.Title.Color,
-                             preset.Title.Background.Color, preset.Title.Border.Color, preset.Value.Color,
+                foreach (var part in new[] { preset.Background.Color, preset.Border.Color, preset.Border.Inner.Color, preset.Border.Glow.Color,
+                             preset.Title.Color, preset.Title.Background.Color, preset.Title.Border.Color, preset.Value.Color,
                              preset.Gauge.Track.Color, preset.Shape.Stroke.Color, preset.Shape.Fill.Color })
                     offered.AddRange(Paint.Read(part)?.Stops.Select(s => (s.Colour with { A = 255 }).Hex) ?? [part]);
             }
@@ -660,6 +660,9 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     [ObservableProperty] private double _innerBorderOpacity = 25;
     [ObservableProperty] private double _innerBorderThickness;
     [ObservableProperty] private double _innerBorderGap = 3;
+    [ObservableProperty] private string _glowColor = "#FFFFFF";
+    [ObservableProperty] private double _glowOpacity = 50;
+    [ObservableProperty] private double _glowSize;
 
     /// <summary>The gap between the two outlines means something only while there is an inner one.</summary>
     public bool ShowsInnerGap => InnerBorderThickness > 0;
@@ -677,6 +680,9 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
     partial void OnInnerBorderColorChanged(string value) => Dress();
     partial void OnInnerBorderOpacityChanged(double value) => Dress();
     partial void OnInnerBorderGapChanged(double value) => Dress();
+    partial void OnGlowColorChanged(string value) => Dress();
+    partial void OnGlowOpacityChanged(double value) => Dress();
+    partial void OnGlowSizeChanged(double value) => Dress();
 
     partial void OnInnerBorderThicknessChanged(double value)
     {
@@ -1097,6 +1103,9 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
             InnerBorderOpacity = preset.Border.Inner.Opacity * 100;
             InnerBorderThickness = preset.Border.Inner.Thickness;
             InnerBorderGap = preset.Border.Inner.Gap;
+            GlowColor = preset.Border.Glow.Color;
+            GlowOpacity = preset.Border.Glow.Opacity * 100;
+            GlowSize = preset.Border.Glow.Size;
 
             ArcThickness = preset.Gauge.Thickness;
             ArcCorner = preset.Gauge.Corner;
@@ -1181,6 +1190,9 @@ public partial class WidgetEditorViewModel(PresetService presets, PackService pa
         preset.Border.Inner.Opacity = InnerBorderOpacity / 100;
         preset.Border.Inner.Thickness = InnerBorderThickness;
         preset.Border.Inner.Gap = InnerBorderGap;
+        preset.Border.Glow.Color = GlowColor;
+        preset.Border.Glow.Opacity = GlowOpacity / 100;
+        preset.Border.Glow.Size = GlowSize;
 
         preset.Gauge.Thickness = ArcThickness;
         preset.Gauge.Corner = ArcCorner;
